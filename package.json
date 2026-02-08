@@ -1,12 +1,12 @@
 {
-	"name": "current-view",
+	"name": "ct-current-view",
 	"version": "1.4.0",
 	"private": true,
 	"description": "Automatically set the view mode (Reading, Live Preview, Source) for notes in Obsidian using folder rules, file patterns, or frontmatter.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
-		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && mkdir -p dist && cp main.js manifest.json styles.css dist/",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"coverage": "vitest run --coverage",
@@ -16,6 +16,7 @@
 	"author": "Lucas Ostmann",
 	"license": "MIT",
 	"devDependencies": {
+		"@semantic-release/exec": "^7.0.0",
 		"@types/node": "^24.0.0",
 		"@typescript-eslint/eslint-plugin": "8.50.0",
 		"@typescript-eslint/parser": "8.50.0",
@@ -26,9 +27,7 @@
 		"obsidian": "latest",
 		"tslib": "2.8.1",
 		"typescript": "5.9.3",
+		"semantic-release-plugin-update-version-in-files": "^2.0.0",
 		"vitest": "^1.6.0"
-	},
-	"dependencies": {
-		"semantic-release-plugin-update-version-in-files": "^2.0.0"
 	}
 }
