@@ -5,7 +5,6 @@ import {
   App,
   TFile,
   TFolder,
-  Setting,
   debounce,
   ViewState,
   Menu,
@@ -30,7 +29,7 @@ type MarkdownViewState = {
 
 export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
-  openedFiles: String[];
+  openedFiles: Set<string>;
 
   async onload() {
     await this.loadSettings();
@@ -101,31 +100,22 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       }
 
       // @ts-ignore
-      const defaultViewMode = this.app.vault.getConfig("defaultViewMode")
-        ? // @ts-ignore
-          this.app.vault.getConfig("defaultViewMode")
-        : "source";
+      const defaultViewMode = this.app.vault.getConfig("defaultViewMode") || "source";
       // @ts-ignore
-      const defaultEditingModeIsLivePreview =
-        // @ts-ignore
-        this.app.vault.getConfig("livePreview") === undefined
-          ? true
-          : // @ts-ignore
-            this.app.vault.getConfig("livePreview");
+      const livePreviewConfig = this.app.vault.getConfig("livePreview");
+      const defaultEditingModeIsLivePreview = livePreviewConfig === undefined ? true : livePreviewConfig;
 
       if (!this.settings.ignoreForceViewAll) {
-        let state = leaf.getViewState();
-
-        if (state.state) {
+        if (typedState.state) {
           if (view.getMode() !== defaultViewMode) {
-            state.state.mode = defaultViewMode;
+            typedState.state.mode = defaultViewMode;
           }
 
-          state.state.source = defaultEditingModeIsLivePreview ? false : true;
+          typedState.state.source = defaultEditingModeIsLivePreview ? false : true;
         }
 
         try {
-          await leaf.setViewState(state);
+          await leaf.setViewState(typedState);
         } catch {
           // Leaf may have been closed during async operation
         }
@@ -186,19 +176,20 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("layout-change", refreshDecorations));
     this.registerEvent(
       this.app.vault.on("rename", async (file, oldPath) => {
-        const newPath = file.path;
+        const normalizedOld = normalizePath(oldPath);
+        const normalizedNew = normalizePath(file.path);
         let changed = false;
         this.settings.folderRules = this.settings.folderRules.map((r) => {
-          if (normalizePath(r.path) === normalizePath(oldPath)) {
+          if (normalizePath(r.path) === normalizedOld) {
             changed = true;
-            return { ...r, path: normalizePath(newPath) };
+            return { ...r, path: normalizedNew };
           }
           return r;
         });
         this.settings.filePatterns = this.settings.filePatterns.map((r) => {
-          if (normalizePath(r.pattern) === normalizePath(oldPath)) {
+          if (normalizePath(r.pattern) === normalizedOld) {
             changed = true;
-            return { ...r, pattern: normalizePath(newPath) };
+            return { ...r, pattern: normalizedNew };
           }
           return r;
         });
@@ -227,28 +218,19 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     clearDecorations();
     destroyNotebookNavigatorIntegration();
     resetViewsToDefault(this);
-    this.openedFiles = [];
+    this.openedFiles = new Set();
   }
 }
 
-function alreadyOpen(currFile: TFile, openedFiles: String[]): boolean {
-  const leavesWithSameNote: String[] = [];
-  if (currFile == null) return false;
-  openedFiles.forEach((openedFile: String) => {
-    if (openedFile == currFile.basename) leavesWithSameNote.push(openedFile);
-  });
-  return leavesWithSameNote.length != 0;
+function alreadyOpen(currFile: TFile, openedFiles: Set<string>): boolean {
+  return currFile != null && openedFiles.has(currFile.basename);
 }
 
-function resetOpenedNotes(app: App): String[] {
-  let openedFiles: String[] = [];
+function resetOpenedNotes(app: App): Set<string> {
+  const openedFiles = new Set<string>();
   app.workspace.iterateAllLeaves((leaf) => {
-    let view = leaf.view instanceof MarkdownView ? leaf.view : null;
-    if (null === view) return;
-    if (leaf.view instanceof MarkdownView) {
-      if (leaf.view.file?.basename !== undefined) {
-        openedFiles.push(leaf.view.file.basename);
-      }
+    if (leaf.view instanceof MarkdownView && leaf.view.file?.basename !== undefined) {
+      openedFiles.add(leaf.view.file.basename);
     }
   });
   return openedFiles;
@@ -262,17 +244,10 @@ const resetViewsToDefault = (plugin: CurrentViewSettingsPlugin) => {
     const state = leaf.getViewState();
     if (!state.state) return;
     // @ts-ignore
-    const defaultViewMode = plugin.app.vault.getConfig("defaultViewMode")
-      ? // @ts-ignore
-        plugin.app.vault.getConfig("defaultViewMode")
-      : "source";
+    const defaultViewMode = plugin.app.vault.getConfig("defaultViewMode") || "source";
     // @ts-ignore
-    const defaultEditingModeIsLivePreview =
-      // @ts-ignore
-      plugin.app.vault.getConfig("livePreview") === undefined
-        ? true
-        : // @ts-ignore
-          plugin.app.vault.getConfig("livePreview");
+    const livePreviewConfig = plugin.app.vault.getConfig("livePreview");
+    const defaultEditingModeIsLivePreview = livePreviewConfig === undefined ? true : livePreviewConfig;
     state.state.mode = defaultViewMode;
     state.state.source = defaultEditingModeIsLivePreview ? false : true;
     try {

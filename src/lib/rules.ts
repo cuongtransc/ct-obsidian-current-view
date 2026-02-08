@@ -13,11 +13,13 @@ export const collectMatchedRules = (
 ): string[] => {
   const matchedRuleModes: string[] = [];
 
+  const normalizedFilePath = file ? normalizePath(file.path) : null;
+
   // Folder rules (deepest wins because later entries override earlier ones)
   const matchedFolders = settings.folderRules
     .filter((folderMode) => folderMode.path !== "" && folderMode.mode)
     .filter((folderMode) =>
-      file ? isPathWithin(normalizePath(file.path), normalizePath(folderMode.path)) : false
+      normalizedFilePath ? isPathWithin(normalizedFilePath, normalizePath(folderMode.path)) : false
     )
     .sort((a, b) => a.path.length - b.path.length);
 
@@ -27,11 +29,8 @@ export const collectMatchedRules = (
 
   // File patterns (exact path or basename regex)
   for (const { pattern, mode } of settings.filePatterns) {
-    if (!pattern || !mode) continue;
-    if (!file) continue;
-    const normalizedPattern = normalizePath(pattern);
-    const normalizedFile = normalizePath(file.path);
-    const directMatch = normalizedPattern === normalizedFile || filenameMatch(pattern);
+    if (!pattern || !mode || !normalizedFilePath) continue;
+    const directMatch = normalizePath(pattern) === normalizedFilePath || filenameMatch(pattern);
     if (!directMatch) continue;
     matchedRuleModes.push(mode);
   }

@@ -110,15 +110,6 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
           const badge: HTMLElement = existing || document.createElement("span");
           badge.className = "current-view-lock";
           badge.setAttribute("aria-label", `Locked ${mode}`);
-          badge.style.marginLeft = "6px";
-          badge.style.opacity = "0.8";
-          badge.style.display = "inline-flex";
-          badge.style.alignItems = "center";
-          badge.style.justifyContent = "center";
-          badge.style.width = "14px";
-          badge.style.height = "14px";
-          badge.style.verticalAlign = "middle";
-          badge.style.color = "var(--text-muted)";
           badge.innerHTML = "";
           setIcon(badge, renderModeIcon(mode));
           if (!existing) {
@@ -135,15 +126,15 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
 };
 
 const getTitleElement = (item: any): HTMLElement | null => {
-  const candidates: Array<HTMLElement | null | undefined> = [
-    item?.titleInnerEl as HTMLElement | undefined,
-    item?.titleEl as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-file-title-content") as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-folder-title-content") as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-file-title") as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-folder-title") as HTMLElement | undefined,
-  ];
-  return candidates.find((el) => !!el) || null;
+  if (item?.titleInnerEl) return item.titleInnerEl;
+  if (item?.titleEl) return item.titleEl;
+  const selfEl = item?.selfEl;
+  if (!selfEl?.querySelector) return null;
+  return selfEl.querySelector(".nav-file-title-content")
+    || selfEl.querySelector(".nav-folder-title-content")
+    || selfEl.querySelector(".nav-file-title")
+    || selfEl.querySelector(".nav-folder-title")
+    || null;
 };
 
 const renderModeBadge = (mode: string): string => {

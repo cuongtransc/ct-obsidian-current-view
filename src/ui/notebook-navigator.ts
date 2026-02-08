@@ -278,16 +278,6 @@ const addLockBadge = (titleEl: HTMLElement, mode: string | null) => {
     const badge: HTMLElement = existing || document.createElement("span");
     badge.className = "current-view-lock-nn";
     badge.setAttribute("aria-label", `Locked ${mode}`);
-    badge.style.marginLeft = "4px";
-    badge.style.opacity = "0.7";
-    badge.style.display = "inline-flex";
-    badge.style.alignItems = "center";
-    badge.style.justifyContent = "center";
-    badge.style.width = "12px";
-    badge.style.height = "12px";
-    badge.style.verticalAlign = "middle";
-    badge.style.color = "var(--text-muted)";
-    badge.style.flexShrink = "0";
     badge.innerHTML = "";
     setIcon(badge, renderModeIcon(mode));
     if (!existing) {
