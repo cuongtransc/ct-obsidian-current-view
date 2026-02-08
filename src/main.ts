@@ -64,7 +64,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         this.app,
         this.settings,
         view.file,
-        (pattern) => (view.file ? view.file.basename.match(pattern) !== null : false)
+        (pattern) => {
+          if (!view.file) return false;
+          try {
+            return view.file.basename.match(pattern) !== null;
+          } catch {
+            return false;
+          }
+        }
       );
 
       const rawState = leaf.getViewState();
@@ -117,7 +124,11 @@ export default class CurrentViewSettingsPlugin extends Plugin {
           state.state.source = defaultEditingModeIsLivePreview ? false : true;
         }
 
-        await leaf.setViewState(state);
+        try {
+          await leaf.setViewState(state);
+        } catch {
+          // Leaf may have been closed during async operation
+        }
 
         this.openedFiles = resetOpenedNotes(this.app);
       }
@@ -139,7 +150,11 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         viewState.state.mode = "source";
         viewState.state.source = false;
       }
-      await leaf.setViewState(viewState);
+      try {
+        await leaf.setViewState(viewState);
+      } catch {
+        // Leaf may have been closed during async operation
+      }
     };
 
     this.registerEvent(
@@ -260,6 +275,10 @@ const resetViewsToDefault = (plugin: CurrentViewSettingsPlugin) => {
           plugin.app.vault.getConfig("livePreview");
     state.state.mode = defaultViewMode;
     state.state.source = defaultEditingModeIsLivePreview ? false : true;
-    leaf.setViewState(state);
+    try {
+      leaf.setViewState(state);
+    } catch {
+      // Leaf may have been closed during unload
+    }
   });
 };

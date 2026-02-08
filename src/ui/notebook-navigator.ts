@@ -21,6 +21,7 @@ const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live"];
 let fileListObserver: MutationObserver | null = null;
 let fileMenuDispose: MenuExtensionDispose | null = null;
 let folderMenuDispose: MenuExtensionDispose | null = null;
+let decorateTimeout: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Get the Notebook Navigator API if available
@@ -80,11 +81,17 @@ export const destroyNotebookNavigatorIntegration = () => {
   fileMenuDispose = null;
   folderMenuDispose?.();
   folderMenuDispose = null;
-  
+
+  // Cleanup debounce timer
+  if (decorateTimeout) {
+    clearTimeout(decorateTimeout);
+    decorateTimeout = null;
+  }
+
   // Cleanup file list observer
   fileListObserver?.disconnect();
   fileListObserver = null;
-  
+
   clearNotebookNavigatorDecorations();
 };
 
@@ -194,8 +201,11 @@ const resolvePathInVault = (
  */
 const setupFileListObserver = (plugin: CurrentViewSettingsPlugin) => {
   fileListObserver = new MutationObserver(() => {
-    // Debounce decoration updates
-    requestAnimationFrame(() => decorateNotebookNavigator(plugin));
+    if (decorateTimeout) clearTimeout(decorateTimeout);
+    decorateTimeout = setTimeout(() => {
+      decorateTimeout = null;
+      decorateNotebookNavigator(plugin);
+    }, 150);
   });
 
   // Observe the entire document for nn-file elements
@@ -212,50 +222,50 @@ const setupFileListObserver = (plugin: CurrentViewSettingsPlugin) => {
  * Add lock icons to Notebook Navigator file and folder items
  */
 export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => {
-  if (!plugin.settings.showExplorerIcons) {
-    clearNotebookNavigatorDecorations();
-    return;
+  try {
+    if (!plugin.settings.showExplorerIcons) {
+      clearNotebookNavigatorDecorations();
+      return;
+    }
+
+    // Decorate files in the file list
+    const fileItems = document.querySelectorAll(".nn-file");
+
+    fileItems.forEach((fileEl) => {
+      const path = extractPathFromElement(fileEl as HTMLElement);
+      if (!path) return;
+
+      const resolvedPath = resolvePathInVault(plugin, path, "file");
+      if (!resolvedPath) return;
+
+      const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
+
+      const titleEl = fileEl.querySelector(".nn-file-name") as HTMLElement;
+      if (!titleEl) return;
+
+      addLockBadge(titleEl, mode);
+    });
+
+    // Decorate folders in the navigation pane
+    const folderItems = document.querySelectorAll(".nn-folder");
+
+    folderItems.forEach((folderEl) => {
+      const path = extractPathFromElement(folderEl as HTMLElement);
+      if (!path) return;
+
+      const resolvedPath = resolvePathInVault(plugin, path, "folder");
+      if (!resolvedPath) return;
+
+      const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
+
+      const titleEl = folderEl.querySelector(".nn-navitem-name") as HTMLElement;
+      if (!titleEl) return;
+
+      addLockBadge(titleEl, mode);
+    });
+  } catch {
+    // DOM structure may have changed; silently skip decoration
   }
-
-  // Decorate files in the file list
-  const fileItems = document.querySelectorAll(".nn-file");
-  
-  fileItems.forEach((fileEl) => {
-    const path = extractPathFromElement(fileEl as HTMLElement);
-    if (!path) return;
-
-    const resolvedPath = resolvePathInVault(plugin, path, "file");
-    if (!resolvedPath) return;
-
-    const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
-    
-    // Look for .nn-file-name (where we'll add the icon)
-    const titleEl = fileEl.querySelector(".nn-file-name") as HTMLElement;
-    if (!titleEl) return;
-
-    // Always call addLockBadge - it will remove the badge if mode is null
-    addLockBadge(titleEl, mode);
-  });
-
-  // Decorate folders in the navigation pane
-  const folderItems = document.querySelectorAll(".nn-folder");
-  
-  folderItems.forEach((folderEl) => {
-    const path = extractPathFromElement(folderEl as HTMLElement);
-    if (!path) return;
-
-    const resolvedPath = resolvePathInVault(plugin, path, "folder");
-    if (!resolvedPath) return;
-
-    const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
-    
-    // Look for .nn-navitem-name (where we'll add the icon)
-    const titleEl = folderEl.querySelector(".nn-navitem-name") as HTMLElement;
-    if (!titleEl) return;
-
-    // Always call addLockBadge - it will remove the badge if mode is null
-    addLockBadge(titleEl, mode);
-  });
 };
 
 /**

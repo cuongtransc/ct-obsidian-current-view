@@ -88,46 +88,50 @@ export const removeLock = async (
 };
 
 export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
-  const leaves = plugin.app.workspace.getLeavesOfType("file-explorer");
-  leaves.forEach((leaf) => {
-    const view: any = leaf.view;
-    const items: Record<string, any> | undefined = view?.fileItems;
-    if (!items) return;
+  try {
+    const leaves = plugin.app.workspace.getLeavesOfType("file-explorer");
+    leaves.forEach((leaf) => {
+      const view: any = leaf.view;
+      const items: Record<string, any> | undefined = view?.fileItems;
+      if (!items) return;
 
-    Object.entries(items).forEach(([path, item]) => {
-      const targetEl = getTitleElement(item);
-      if (!targetEl) return;
-      const existing = targetEl.querySelector(".current-view-lock") as HTMLElement | null;
-      const mode = resolveLockModeForPath(plugin.app, plugin.settings, path);
+      Object.entries(items).forEach(([path, item]) => {
+        const targetEl = getTitleElement(item);
+        if (!targetEl) return;
+        const existing = targetEl.querySelector(".current-view-lock") as HTMLElement | null;
+        const mode = resolveLockModeForPath(plugin.app, plugin.settings, path);
 
-      if (!plugin.settings.showExplorerIcons) {
-        if (existing) existing.remove();
-        return;
-      }
-
-      if (mode) {
-        const badge: HTMLElement = existing || document.createElement("span");
-        badge.className = "current-view-lock";
-        badge.setAttribute("aria-label", `Locked ${mode}`);
-        badge.style.marginLeft = "6px";
-        badge.style.opacity = "0.8";
-        badge.style.display = "inline-flex";
-        badge.style.alignItems = "center";
-        badge.style.justifyContent = "center";
-        badge.style.width = "14px";
-        badge.style.height = "14px";
-        badge.style.verticalAlign = "middle";
-        badge.style.color = "var(--text-muted)";
-        badge.innerHTML = "";
-        setIcon(badge, renderModeIcon(mode));
-        if (!existing) {
-          targetEl.appendChild(badge);
+        if (!plugin.settings.showExplorerIcons) {
+          if (existing) existing.remove();
+          return;
         }
-      } else if (existing) {
-        existing.remove();
-      }
+
+        if (mode) {
+          const badge: HTMLElement = existing || document.createElement("span");
+          badge.className = "current-view-lock";
+          badge.setAttribute("aria-label", `Locked ${mode}`);
+          badge.style.marginLeft = "6px";
+          badge.style.opacity = "0.8";
+          badge.style.display = "inline-flex";
+          badge.style.alignItems = "center";
+          badge.style.justifyContent = "center";
+          badge.style.width = "14px";
+          badge.style.height = "14px";
+          badge.style.verticalAlign = "middle";
+          badge.style.color = "var(--text-muted)";
+          badge.innerHTML = "";
+          setIcon(badge, renderModeIcon(mode));
+          if (!existing) {
+            targetEl.appendChild(badge);
+          }
+        } else if (existing) {
+          existing.remove();
+        }
+      });
     });
-  });
+  } catch {
+    // DOM structure may have changed; silently skip decoration
+  }
 };
 
 const getTitleElement = (item: any): HTMLElement | null => {
