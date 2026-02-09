@@ -11,12 +11,11 @@
 
 import { setIcon } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
-import type { ViewLockMode } from "../lib/rules";
+import type { ViewMode } from "../lib/view-mode";
+import { modeIcon, VALID_MODES } from "../lib/view-mode";
 import { resolveLockModeForPath } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
-
-const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live", "readonly"];
 
 let fileListObserver: MutationObserver | null = null;
 let fileMenuDispose: MenuExtensionDispose | null = null;
@@ -107,7 +106,7 @@ const addLockMenuItemsToNotebookNavigator = (
   const existing = resolveLockModeForPath(plugin.app, plugin.settings, path);
 
   // Add lock options for modes that aren't already set
-  VIEW_LOCKS.filter((mode) => !existing || !existing.includes(mode)).forEach((mode) => {
+  VALID_MODES.filter((mode) => existing !== mode).forEach((mode) => {
     addItem((item) => {
       item
         .setTitle(`Lock ${mode.charAt(0).toUpperCase() + mode.slice(1)}`)
@@ -279,7 +278,7 @@ const addLockBadge = (titleEl: HTMLElement, mode: string | null) => {
     badge.className = "current-view-lock-nn";
     badge.setAttribute("aria-label", `Locked ${mode}`);
     badge.innerHTML = "";
-    setIcon(badge, renderModeIcon(mode));
+    setIcon(badge, modeIcon(mode as ViewMode));
     if (!existing) {
       titleEl.appendChild(badge);
     }
@@ -288,16 +287,6 @@ const addLockBadge = (titleEl: HTMLElement, mode: string | null) => {
   }
 };
 
-/**
- * Get the appropriate icon for a lock mode
- */
-const renderModeIcon = (mode: string): string => {
-  if (mode.includes("readonly")) return "lock";
-  if (mode.includes("reading")) return "book-open";
-  if (mode.includes("live")) return "pen-tool";
-  if (mode.includes("source")) return "code";
-  return "lock";
-};
 
 /**
  * Remove all Notebook Navigator lock decorations

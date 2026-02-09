@@ -11,17 +11,18 @@ import {
   Menu,
   Notice,
 } from "obsidian";
-import { resolveViewModeDecision } from "./lib/view-mode";
+import { viewModeToState } from "./lib/view-mode";
 import {
   CurrentViewSettings,
   DEFAULT_SETTINGS,
   migrateFolderRules,
   migrateFileLocks,
+  migrateEncodedModes,
 } from "./config/settings";
-import { collectMatchedRules, isPathReadonly, isTreeReadonly } from "./lib/rules";
+import { resolveForView, isPathReadonly, isTreeReadonly } from "./lib/rules";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
-import { normalizePath, isPathWithin } from "./config/settings";
+import { normalizePath } from "./config/settings";
 import { CurrentViewSettingsTab } from "./ui/settings-tab";
 
 type MarkdownViewState = {
@@ -42,6 +43,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     await this.loadSettings();
     await migrateFolderRules(this.app, this.settings, () => this.saveSettings());
     await migrateFileLocks(this.settings, () => this.saveSettings());
+    await migrateEncodedModes(this.settings, () => this.saveSettings());
 
     this.addSettingTab(new CurrentViewSettingsTab(this.app, this));
 
@@ -75,20 +77,6 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         return;
       }
 
-      const matchedRuleModes = collectMatchedRules(
-        this.app,
-        this.settings,
-        view.file,
-        (pattern) => {
-          if (!view.file) return false;
-          try {
-            return view.file.basename.match(pattern) !== null;
-          } catch {
-            return false;
-          }
-        }
-      );
-
       const rawState = leaf.getViewState();
       const typedState = rawState as ViewState & { state: MarkdownViewState };
       if (!typedState.state) {
@@ -99,24 +87,17 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       }
 
       if (view.file && this.recentlyCreatedFiles.delete(view.file.path)) {
-        await applyViewMode(typedState, "live", view, leaf);
+        await applyViewMode(typedState, "live", leaf);
         if (true == this.settings.ignoreAlreadyOpen) {
           this.openedFiles = resetOpenedNotes(this.app);
         }
         return;
       }
 
-      const fileCache = view.file ? this.app.metadataCache.getFileCache(view.file) : null;
-      const rawFrontmatterValue = fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
-
-      const { mode: resolvedMode, source } = resolveViewModeDecision({
-        matchedRuleModes,
-        frontmatterValue: rawFrontmatterValue,
-        customFrontmatterKey: this.settings.customFrontmatterKey,
-      });
+      const { mode: resolvedMode, source } = resolveForView(this.app, this.settings, view.file);
 
       if (resolvedMode) {
-        await applyViewMode(typedState, resolvedMode, view, leaf);
+        await applyViewMode(typedState, resolvedMode, leaf);
         if (source === "frontmatter" && true == this.settings.ignoreAlreadyOpen) {
           this.openedFiles = resetOpenedNotes(this.app);
         }
@@ -145,29 +126,6 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         }
 
         this.openedFiles = resetOpenedNotes(this.app);
-      }
-    };
-
-    const applyViewMode = async (
-      viewState: ViewState & { state: MarkdownViewState },
-      value: string,
-      view: MarkdownView,
-      leaf: WorkspaceLeaf
-    ) => {
-      if (value === "reading" || value === "readonly") {
-        viewState.state.mode = "preview";
-        viewState.state.source = false;
-      } else if (value === "source") {
-        viewState.state.mode = "source";
-        viewState.state.source = true;
-      } else if (value === "live") {
-        viewState.state.mode = "source";
-        viewState.state.source = false;
-      }
-      try {
-        await leaf.setViewState(viewState);
-      } catch {
-        // Leaf may have been closed during async operation
       }
     };
 
@@ -208,28 +166,10 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         if (!view || !view.file) return;
         if (view.getMode() === "preview") return;
 
-        const matchedRuleModes = collectMatchedRules(
-          this.app,
-          this.settings,
-          view.file,
-          (pattern) => {
-            if (!view.file) return false;
-            try {
-              return view.file.basename.match(pattern) !== null;
-            } catch {
-              return false;
-            }
-          }
-        );
+        // Skip guard for recently created files so they stay in Live Preview
+        if (this.recentlyCreatedFiles.has(view.file.path)) return;
 
-        const fileCache = view.file ? this.app.metadataCache.getFileCache(view.file) : null;
-        const rawFrontmatterValue = fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
-
-        const { mode: resolvedMode } = resolveViewModeDecision({
-          matchedRuleModes,
-          frontmatterValue: rawFrontmatterValue,
-          customFrontmatterKey: this.settings.customFrontmatterKey,
-        });
+        const { mode: resolvedMode } = resolveForView(this.app, this.settings, view.file);
 
         if (resolvedMode === "readonly") {
           const state = leaf.getViewState();
@@ -363,6 +303,21 @@ function resetOpenedNotes(app: App): Set<string> {
   });
   return openedFiles;
 }
+
+const applyViewMode = async (
+  viewState: ViewState & { state: MarkdownViewState },
+  value: string,
+  leaf: WorkspaceLeaf
+) => {
+  const mapped = viewModeToState(value as any);
+  viewState.state.mode = mapped.mode;
+  viewState.state.source = mapped.source;
+  try {
+    await leaf.setViewState(viewState);
+  } catch {
+    // Leaf may have been closed during async operation
+  }
+};
 
 const resetViewsToDefault = (plugin: CurrentViewSettingsPlugin) => {
   const leaves = plugin.app.workspace.getLeavesOfType("markdown");

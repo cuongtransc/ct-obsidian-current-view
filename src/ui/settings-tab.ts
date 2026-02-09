@@ -115,136 +115,112 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           });
       });
 
-    const modes = [
-      "default",
-      `${this.plugin.settings.customFrontmatterKey}: reading`,
-      `${this.plugin.settings.customFrontmatterKey}: source`,
-      `${this.plugin.settings.customFrontmatterKey}: live`,
-      `${this.plugin.settings.customFrontmatterKey}: readonly`,
+    const modes: { value: string; label: string }[] = [
+      { value: "default", label: "Default" },
+      { value: "reading", label: "Reading" },
+      { value: "source", label: "Source" },
+      { value: "live", label: "Live Preview" },
+      { value: "readonly", label: "Read-Only" },
     ];
 
     // === Folder Rules ===
     new Setting(containerEl).setName("Folder Rules").setHeading();
-    
+
     new Setting(containerEl)
       .setDesc("Apply view mode to all notes in a folder. Use the context menu (right-click) on folders to quickly lock them. Order matters: rules are checked from bottom (highest priority) to top (lowest priority).");
 
-    new Setting(containerEl)
-      .setName("Add folder rule")
-      .setDesc("Click to add a new folder rule")
-      .addButton((button) => {
-        button
-          .setTooltip("Add folder rule")
-          .setButtonText("+")
-          .setCta()
-          .onClick(async () => {
-            this.plugin.settings.folderRules.push({
-              path: "",
-              mode: "",
-            });
-            await this.plugin.saveSettings();
-            this.display();
-          });
-      });
-
-    this.plugin.settings.folderRules.forEach((folderMode, index) => {
-      const div = containerEl.createEl("div");
-      div.addClass("force-view-mode-div");
-      div.addClass("force-view-mode-folder");
-
-      const s = new Setting(this.containerEl)
-        .addSearch((cb) => {
-          cb.setPlaceholder("Example: folder1/templates")
-            .setValue(folderMode.path)
-            .onChange(async (newFolder) => {
-              if (
-                newFolder &&
-                this.plugin.settings.folderRules.some((e) => e.path == newFolder)
-              ) {
-                console.error(
-                  "ForceViewMode: This folder already has a template associated with",
-                  newFolder
-                );
-                return;
-              }
-              this.plugin.settings.folderRules[index].path = newFolder;
-              await this.plugin.saveSettings();
-            });
-        })
-        .addDropdown((cb) => {
-          modes.forEach((mode) => {
-            cb.addOption(mode, mode);
-          });
-          cb.setValue(folderMode.mode || "default").onChange(async (value) => {
-            this.plugin.settings.folderRules[index].mode = value;
-            await this.plugin.saveSettings();
-          });
-        })
-        .addExtraButton((cb) => {
-          cb.setIcon("cross")
-            .setTooltip("Delete")
-            .onClick(async () => {
-              this.plugin.settings.folderRules.splice(index, 1);
-              await this.plugin.saveSettings();
-              this.display();
-            });
-        });
-
-      s.infoEl.remove();
-      div.appendChild(containerEl.lastChild as Node);
+    this.renderRuleList({
+      containerEl,
+      modes,
+      list: this.plugin.settings.folderRules,
+      addLabel: "Add folder rule",
+      addTooltip: "Add folder rule",
+      emptyEntry: { path: "", mode: "" },
+      placeholder: "Example: folder1/templates",
+      getValue: (item) => item.path,
+      setValue: (item, val) => { item.path = val; },
+      isDuplicate: (val) => this.plugin.settings.folderRules.some((e) => e.path === val),
     });
 
     // === File Pattern Rules ===
     new Setting(containerEl).setName("File Pattern Rules").setHeading();
-    
+
     new Setting(containerEl)
       .setDesc("Match files using RegEx patterns or exact paths. Use the context menu (right-click) on files to quickly lock them. Examples: \" - All$\" (files ending with \" - All\"), \"^2024-\" (files starting with \"2024-\"). Note: File patterns override folder rules for matching files.");
 
+    this.renderRuleList({
+      containerEl,
+      modes,
+      list: this.plugin.settings.filePatterns,
+      addLabel: "Add file pattern",
+      addTooltip: "Add file pattern",
+      emptyEntry: { pattern: "", mode: "" },
+      placeholder: `Example: " - All$" or "1900-01")`,
+      getValue: (item) => item.pattern,
+      setValue: (item, val) => { item.pattern = val; },
+      isDuplicate: (val) => this.plugin.settings.filePatterns.some((e) => e.pattern === val),
+    });
+  }
+
+  private renderRuleList<T extends { mode: string }>({
+    containerEl,
+    modes,
+    list,
+    addLabel,
+    addTooltip,
+    emptyEntry,
+    placeholder,
+    getValue,
+    setValue,
+    isDuplicate,
+  }: {
+    containerEl: HTMLElement;
+    modes: { value: string; label: string }[];
+    list: T[];
+    addLabel: string;
+    addTooltip: string;
+    emptyEntry: T;
+    placeholder: string;
+    getValue: (item: T) => string;
+    setValue: (item: T, val: string) => void;
+    isDuplicate: (val: string) => boolean;
+  }) {
     new Setting(containerEl)
-      .setName("Add file pattern")
-      .setDesc("Click to add a new file pattern rule")
+      .setName(addLabel)
+      .setDesc(`Click to add a new rule`)
       .addButton((button) => {
         button
-          .setTooltip("Add file pattern")
+          .setTooltip(addTooltip)
           .setButtonText("+")
           .setCta()
           .onClick(async () => {
-            this.plugin.settings.filePatterns.push({
-              pattern: "",
-              mode: "",
-            });
+            list.push({ ...emptyEntry });
             await this.plugin.saveSettings();
             this.display();
           });
       });
 
-    this.plugin.settings.filePatterns.forEach((file, index) => {
+    list.forEach((item, index) => {
       const div = containerEl.createEl("div");
       div.addClass("force-view-mode-div");
       div.addClass("force-view-mode-folder");
 
       const s = new Setting(this.containerEl)
         .addSearch((cb) => {
-          cb.setPlaceholder(`Example: " - All$" or "1900-01")`)
-            .setValue(file.pattern)
+          cb.setPlaceholder(placeholder)
+            .setValue(getValue(item))
             .onChange(async (value) => {
-              if (
-                value &&
-                this.plugin.settings.filePatterns.some((e) => e.pattern == value)
-              ) {
-                console.error("ForceViewMode: Pattern already exists", value);
-                return;
-              }
-              this.plugin.settings.filePatterns[index].pattern = value;
+              if (value && isDuplicate(value)) return;
+              setValue(item, value);
               await this.plugin.saveSettings();
             });
         })
         .addDropdown((cb) => {
-          modes.forEach((mode) => {
-            cb.addOption(mode, mode);
+          modes.forEach((m) => {
+            cb.addOption(m.value, m.label);
           });
-          cb.setValue(file.mode || "default").onChange(async (value) => {
-            this.plugin.settings.filePatterns[index].mode = value;
+          cb.setValue(item.mode || "default").onChange(async (value) => {
+            list[index].mode = value;
             await this.plugin.saveSettings();
           });
         })
@@ -252,7 +228,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           cb.setIcon("cross")
             .setTooltip("Delete")
             .onClick(async () => {
-              this.plugin.settings.filePatterns.splice(index, 1);
+              list.splice(index, 1);
               await this.plugin.saveSettings();
               this.display();
             });
@@ -261,7 +237,5 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       s.infoEl.remove();
       div.appendChild(containerEl.lastChild as Node);
     });
-
-
   }
 }

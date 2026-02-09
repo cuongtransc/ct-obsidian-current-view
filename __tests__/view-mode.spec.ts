@@ -8,9 +8,8 @@ const key = "current view";
 describe("resolveViewModeDecision", () => {
   test("prefers last matching rule, giving file patterns higher priority than folders", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: [`${key}: reading`, `${key}: live`],
+      matchedRuleModes: ["reading", "live"],
       frontmatterValue: null,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "live", source: "rule" });
@@ -20,7 +19,6 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [],
       frontmatterValue: "source",
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "source", source: "frontmatter" });
@@ -28,9 +26,8 @@ describe("resolveViewModeDecision", () => {
 
   test("default rule clears previous matches and defers to frontmatter", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: [`${key}: reading`, "default"],
+      matchedRuleModes: ["reading", "default"],
       frontmatterValue: "live",
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "live", source: "frontmatter" });
@@ -38,9 +35,8 @@ describe("resolveViewModeDecision", () => {
 
   test("returns null when no valid source is available", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: ["invalidkey: live"],
+      matchedRuleModes: ["invalidmode"],
       frontmatterValue: 42,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: null, source: null });
@@ -48,9 +44,8 @@ describe("resolveViewModeDecision", () => {
 
   test("last matching rule wins, allowing explicit file locks to override", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: [`${key}: reading`, `${key}: source`, `${key}: live`],
+      matchedRuleModes: ["reading", "source", "live"],
       frontmatterValue: null,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "live", source: "rule" });
@@ -58,9 +53,8 @@ describe("resolveViewModeDecision", () => {
 
   test("readonly rule resolves correctly", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: [`${key}: readonly`],
+      matchedRuleModes: ["readonly"],
       frontmatterValue: null,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "readonly", source: "rule" });
@@ -70,7 +64,6 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [],
       frontmatterValue: "readonly",
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "readonly", source: "frontmatter" });
@@ -78,9 +71,8 @@ describe("resolveViewModeDecision", () => {
 
   test("readonly rule overrides other rules when it is last", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: [`${key}: reading`, `${key}: readonly`],
+      matchedRuleModes: ["reading", "readonly"],
       frontmatterValue: null,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "readonly", source: "rule" });
@@ -119,7 +111,7 @@ describe("isPathReadonly", () => {
   test("returns true for a file matched by a readonly file pattern", () => {
     const app = new App();
     const settings = makeSettings({
-      filePatterns: [{ pattern: "notes/secret.md", mode: `${key}: readonly` }],
+      filePatterns: [{ pattern: "notes/secret.md", mode: "readonly" }],
     });
     expect(isPathReadonly(app, settings, "notes/secret.md")).toBe(true);
   });
@@ -127,7 +119,7 @@ describe("isPathReadonly", () => {
   test("returns false for a file matched by a non-readonly mode", () => {
     const app = new App();
     const settings = makeSettings({
-      filePatterns: [{ pattern: "notes/draft.md", mode: `${key}: reading` }],
+      filePatterns: [{ pattern: "notes/draft.md", mode: "reading" }],
     });
     expect(isPathReadonly(app, settings, "notes/draft.md")).toBe(false);
   });
@@ -135,7 +127,7 @@ describe("isPathReadonly", () => {
   test("returns true for a path within a readonly folder rule", () => {
     const app = new App();
     const settings = makeSettings({
-      folderRules: [{ path: "archive", mode: `${key}: readonly` }],
+      folderRules: [{ path: "archive", mode: "readonly" }],
     });
     expect(isPathReadonly(app, settings, "archive/old-note.md")).toBe(true);
   });
@@ -165,7 +157,7 @@ describe("isTreeReadonly", () => {
   test("returns true for a single readonly file", () => {
     const app = new App();
     const settings = makeSettings({
-      filePatterns: [{ pattern: "docs/readme.md", mode: `${key}: readonly` }],
+      filePatterns: [{ pattern: "docs/readme.md", mode: "readonly" }],
     });
     const file = new TFile("docs/readme.md");
     expect(isTreeReadonly(app, settings, file)).toBe(true);
@@ -174,7 +166,7 @@ describe("isTreeReadonly", () => {
   test("returns false for a single non-readonly file", () => {
     const app = new App();
     const settings = makeSettings({
-      filePatterns: [{ pattern: "docs/readme.md", mode: `${key}: source` }],
+      filePatterns: [{ pattern: "docs/readme.md", mode: "source" }],
     });
     const file = new TFile("docs/readme.md");
     expect(isTreeReadonly(app, settings, file)).toBe(false);
@@ -183,7 +175,7 @@ describe("isTreeReadonly", () => {
   test("returns true for a folder containing a readonly child file", () => {
     const app = new App();
     const settings = makeSettings({
-      filePatterns: [{ pattern: "project/locked.md", mode: `${key}: readonly` }],
+      filePatterns: [{ pattern: "project/locked.md", mode: "readonly" }],
     });
     const child1 = new TFile("project/open.md");
     const child2 = new TFile("project/locked.md");
@@ -202,7 +194,7 @@ describe("isTreeReadonly", () => {
   test("returns true for a folder that is itself readonly-locked", () => {
     const app = new App();
     const settings = makeSettings({
-      folderRules: [{ path: "archive", mode: `${key}: readonly` }],
+      folderRules: [{ path: "archive", mode: "readonly" }],
     });
     const folder = new TFolder("archive", []);
     expect(isTreeReadonly(app, settings, folder)).toBe(true);
@@ -211,7 +203,7 @@ describe("isTreeReadonly", () => {
   test("returns true for nested readonly descendant", () => {
     const app = new App();
     const settings = makeSettings({
-      filePatterns: [{ pattern: "root/sub/deep.md", mode: `${key}: readonly` }],
+      filePatterns: [{ pattern: "root/sub/deep.md", mode: "readonly" }],
     });
     const deepFile = new TFile("root/sub/deep.md");
     const subFolder = new TFolder("root/sub", [deepFile]);
@@ -237,31 +229,31 @@ describe("isFileOverridingReadonlyFolder", () => {
 
   test("returns true when file has explicit rule overriding readonly folder", () => {
     const settings = makeSettings({
-      folderRules: [{ path: "archive", mode: `${key}: readonly` }],
-      filePatterns: [{ pattern: "archive/editable.md", mode: `${key}: live` }],
+      folderRules: [{ path: "archive", mode: "readonly" }],
+      filePatterns: [{ pattern: "archive/editable.md", mode: "live" }],
     });
-    expect(isFileOverridingReadonlyFolder(settings, "archive/editable.md", key)).toBe(true);
+    expect(isFileOverridingReadonlyFolder(settings, "archive/editable.md")).toBe(true);
   });
 
   test("returns false when file has no explicit rule", () => {
     const settings = makeSettings({
-      folderRules: [{ path: "archive", mode: `${key}: readonly` }],
+      folderRules: [{ path: "archive", mode: "readonly" }],
     });
-    expect(isFileOverridingReadonlyFolder(settings, "archive/note.md", key)).toBe(false);
+    expect(isFileOverridingReadonlyFolder(settings, "archive/note.md")).toBe(false);
   });
 
   test("returns false when parent folder is not readonly", () => {
     const settings = makeSettings({
-      folderRules: [{ path: "docs", mode: `${key}: reading` }],
-      filePatterns: [{ pattern: "docs/note.md", mode: `${key}: live` }],
+      folderRules: [{ path: "docs", mode: "reading" }],
+      filePatterns: [{ pattern: "docs/note.md", mode: "live" }],
     });
-    expect(isFileOverridingReadonlyFolder(settings, "docs/note.md", key)).toBe(false);
+    expect(isFileOverridingReadonlyFolder(settings, "docs/note.md")).toBe(false);
   });
 
   test("returns false when file has no parent folder rule", () => {
     const settings = makeSettings({
-      filePatterns: [{ pattern: "random/note.md", mode: `${key}: live` }],
+      filePatterns: [{ pattern: "random/note.md", mode: "live" }],
     });
-    expect(isFileOverridingReadonlyFolder(settings, "random/note.md", key)).toBe(false);
+    expect(isFileOverridingReadonlyFolder(settings, "random/note.md")).toBe(false);
   });
 });

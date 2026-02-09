@@ -104,3 +104,22 @@ export const migrateFileLocks = async (
     await save();
   }
 };
+
+// Strip legacy "key: value" encoded modes down to plain mode values
+export const migrateEncodedModes = async (
+  settings: CurrentViewSettings,
+  save: () => Promise<void>
+) => {
+  let changed = false;
+  const strip = (mode: string): string => {
+    const idx = mode.indexOf(": ");
+    if (idx >= 0 && mode !== "default") {
+      changed = true;
+      return mode.slice(idx + 2);
+    }
+    return mode;
+  };
+  settings.folderRules = settings.folderRules.map((r) => ({ ...r, mode: strip(r.mode) }));
+  settings.filePatterns = settings.filePatterns.map((r) => ({ ...r, mode: strip(r.mode) }));
+  if (changed) await save();
+};

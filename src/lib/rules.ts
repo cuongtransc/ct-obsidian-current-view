@@ -1,9 +1,59 @@
-import { normalizeFrontmatterMode, parseRuleMode } from "./view-mode";
-import type { CurrentViewSettings } from "../config/settings";
+import { normalizeFrontmatterMode, resolveViewModeDecision, VALID_MODES } from "./view-mode";
+import type { ViewMode, ModeSource } from "./view-mode";
+import type { CurrentViewSettings, PathRule } from "../config/settings";
 import { normalizePath, isPathWithin } from "../config/settings";
 import { TFile, TFolder, TAbstractFile, App } from "obsidian";
 
-export type ViewLockMode = "reading" | "source" | "live" | "readonly";
+export type FileLockState =
+  | { kind: "none" }
+  | { kind: "explicit"; mode: ViewMode }
+  | { kind: "inherited"; mode: ViewMode }
+  | { kind: "overriding-readonly"; mode: ViewMode };
+
+const parseMode = (mode: string): ViewMode | null =>
+  (VALID_MODES as string[]).includes(mode) ? (mode as ViewMode) : null;
+
+export const findMatchingFolderRules = (
+  settings: CurrentViewSettings,
+  normalizedPath: string
+): PathRule[] =>
+  settings.folderRules
+    .filter((r) => r.path && r.mode && isPathWithin(normalizedPath, normalizePath(r.path)))
+    .sort((a, b) => a.path.length - b.path.length);
+
+export const findDeepestFolderRule = (
+  settings: CurrentViewSettings,
+  normalizedPath: string
+): PathRule | null =>
+  findMatchingFolderRules(settings, normalizedPath).pop() ?? null;
+
+export const resolveFileLockState = (
+  settings: CurrentViewSettings,
+  path: string
+): FileLockState => {
+  const normalizedPath = normalizePath(path);
+  const fileRule = settings.filePatterns.find(
+    (r) => normalizePath(r.pattern) === normalizedPath && r.mode
+  );
+  const folderRule = findDeepestFolderRule(settings, normalizedPath);
+
+  if (fileRule) {
+    const mode = parseMode(fileRule.mode);
+    if (!mode) return { kind: "none" };
+    if (folderRule && parseMode(folderRule.mode) === "readonly") {
+      return { kind: "overriding-readonly", mode };
+    }
+    return { kind: "explicit", mode };
+  }
+
+  if (folderRule) {
+    const mode = parseMode(folderRule.mode);
+    if (!mode) return { kind: "none" };
+    return { kind: "inherited", mode };
+  }
+
+  return { kind: "none" };
+};
 
 export const collectMatchedRules = (
   app: App,
@@ -16,15 +66,10 @@ export const collectMatchedRules = (
   const normalizedFilePath = file ? normalizePath(file.path) : null;
 
   // Folder rules (deepest wins because later entries override earlier ones)
-  const matchedFolders = settings.folderRules
-    .filter((folderMode) => folderMode.path !== "" && folderMode.mode)
-    .filter((folderMode) =>
-      normalizedFilePath ? isPathWithin(normalizedFilePath, normalizePath(folderMode.path)) : false
-    )
-    .sort((a, b) => a.path.length - b.path.length);
-
-  for (const { mode } of matchedFolders) {
-    matchedRuleModes.push(mode);
+  if (normalizedFilePath) {
+    for (const { mode } of findMatchingFolderRules(settings, normalizedFilePath)) {
+      matchedRuleModes.push(mode);
+    }
   }
 
   // File patterns (exact path or basename regex)
@@ -38,15 +83,22 @@ export const collectMatchedRules = (
   return matchedRuleModes;
 };
 
-export const resolveFrontmatterMode = (
+export const resolveForView = (
   app: App,
-  file: TFile | null,
-  customKey: string
-): string | null => {
-  const cache = file ? app.metadataCache.getFileCache(file) : null;
-  const fmValue = cache?.frontmatter?.[customKey];
-  const normalized = normalizeFrontmatterMode(fmValue);
-  return normalized ? `${customKey}: ${normalized}` : null;
+  settings: CurrentViewSettings,
+  file: TFile | null
+): { mode: ViewMode | null; source: ModeSource | null } => {
+  const matchedRuleModes = collectMatchedRules(app, settings, file, (pattern) => {
+    if (!file) return false;
+    try {
+      return file.basename.match(pattern) !== null;
+    } catch {
+      return false;
+    }
+  });
+  const fileCache = file ? app.metadataCache.getFileCache(file) : null;
+  const rawFrontmatterValue = fileCache?.frontmatter?.[settings.customFrontmatterKey] ?? null;
+  return resolveViewModeDecision({ matchedRuleModes, frontmatterValue: rawFrontmatterValue });
 };
 
 export const resolveLockModeForPath = (
@@ -60,15 +112,13 @@ export const resolveLockModeForPath = (
   );
   if (fileRule) return fileRule.mode;
 
-  const folderRule = settings.folderRules
-    .filter((r) => r.path && r.mode && isPathWithin(normalizedPath, r.path))
-    .sort((a, b) => a.path.length - b.path.length)
-    .pop();
+  const folderRule = findDeepestFolderRule(settings, normalizedPath);
   if (folderRule) return folderRule.mode;
 
   const file = app.vault.getAbstractFileByPath(path);
   if (file instanceof TFile) {
-    const fmMode = resolveFrontmatterMode(app, file, settings.customFrontmatterKey);
+    const cache = app.metadataCache.getFileCache(file);
+    const fmMode = normalizeFrontmatterMode(cache?.frontmatter?.[settings.customFrontmatterKey]);
     if (fmMode) return fmMode;
   }
 
@@ -80,16 +130,12 @@ export const isPathReadonly = (
   settings: CurrentViewSettings,
   path: string
 ): boolean => {
-  const mode = resolveLockModeForPath(app, settings, path);
-  if (!mode) return false;
-  const parsed = parseRuleMode(mode, settings.customFrontmatterKey);
-  return parsed === "readonly";
+  return resolveLockModeForPath(app, settings, path) === "readonly";
 };
 
 export const isFileOverridingReadonlyFolder = (
   settings: CurrentViewSettings,
-  path: string,
-  customFrontmatterKey: string
+  path: string
 ): boolean => {
   const normalizedPath = normalizePath(path);
   const hasFileRule = settings.filePatterns.some(
@@ -97,14 +143,10 @@ export const isFileOverridingReadonlyFolder = (
   );
   if (!hasFileRule) return false;
 
-  const folderRule = settings.folderRules
-    .filter((r) => r.path && r.mode && isPathWithin(normalizedPath, normalizePath(r.path)))
-    .sort((a, b) => a.path.length - b.path.length)
-    .pop();
+  const folderRule = findDeepestFolderRule(settings, normalizedPath);
   if (!folderRule) return false;
 
-  const parsed = parseRuleMode(folderRule.mode, customFrontmatterKey);
-  return parsed === "readonly";
+  return folderRule.mode === "readonly";
 };
 
 export const isTreeReadonly = (
