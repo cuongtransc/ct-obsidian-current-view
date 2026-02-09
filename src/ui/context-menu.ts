@@ -6,7 +6,7 @@ import { resolveLockModeForPath } from "../lib/rules";
 
 export type LockTarget = "file" | "folder";
 
-const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live"];
+const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live", "readonly"];
 
 export const addLockMenuItems = (
   menu: Menu,
@@ -138,6 +138,7 @@ const getTitleElement = (item: any): HTMLElement | null => {
 };
 
 const renderModeBadge = (mode: string): string => {
+  if (mode.includes("readonly")) return "readonly";
   if (mode.includes("reading")) return "reading";
   if (mode.includes("live")) return "live";
   if (mode.includes("source")) return "source";
@@ -146,6 +147,7 @@ const renderModeBadge = (mode: string): string => {
 
 const renderModeIcon = (mode: string): string => {
   const normalized = renderModeBadge(mode);
+  if (normalized === "readonly") return "lock";
   if (normalized === "reading") return "book-open";
   if (normalized === "live") return "pen-tool";
   if (normalized === "source") return "code";

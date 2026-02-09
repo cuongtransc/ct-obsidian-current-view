@@ -53,6 +53,36 @@ describe("resolveViewModeDecision", () => {
 
     expect(result).toEqual({ mode: "live", source: "rule" });
   });
+
+  test("readonly rule resolves correctly", () => {
+    const result = resolveViewModeDecision({
+      matchedRuleModes: [`${key}: readonly`],
+      frontmatterValue: null,
+      customFrontmatterKey: key,
+    });
+
+    expect(result).toEqual({ mode: "readonly", source: "rule" });
+  });
+
+  test("readonly is recognized as a valid frontmatter mode", () => {
+    const result = resolveViewModeDecision({
+      matchedRuleModes: [],
+      frontmatterValue: "readonly",
+      customFrontmatterKey: key,
+    });
+
+    expect(result).toEqual({ mode: "readonly", source: "frontmatter" });
+  });
+
+  test("readonly rule overrides other rules when it is last", () => {
+    const result = resolveViewModeDecision({
+      matchedRuleModes: [`${key}: reading`, `${key}: readonly`],
+      frontmatterValue: null,
+      customFrontmatterKey: key,
+    });
+
+    expect(result).toEqual({ mode: "readonly", source: "rule" });
+  });
 });
 
 describe("path helpers", () => {

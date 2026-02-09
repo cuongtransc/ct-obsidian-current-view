@@ -3,7 +3,7 @@ import type { CurrentViewSettings } from "../config/settings";
 import { normalizePath, isPathWithin } from "../config/settings";
 import { TFile, App } from "obsidian";
 
-export type ViewLockMode = "reading" | "source" | "live";
+export type ViewLockMode = "reading" | "source" | "live" | "readonly";
 
 export const collectMatchedRules = (
   app: App,

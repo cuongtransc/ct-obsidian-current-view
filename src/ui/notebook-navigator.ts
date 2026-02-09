@@ -16,7 +16,7 @@ import { resolveLockModeForPath } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
 
-const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live"];
+const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live", "readonly"];
 
 let fileListObserver: MutationObserver | null = null;
 let fileMenuDispose: MenuExtensionDispose | null = null;
@@ -292,6 +292,7 @@ const addLockBadge = (titleEl: HTMLElement, mode: string | null) => {
  * Get the appropriate icon for a lock mode
  */
 const renderModeIcon = (mode: string): string => {
+  if (mode.includes("readonly")) return "lock";
   if (mode.includes("reading")) return "book-open";
   if (mode.includes("live")) return "pen-tool";
   if (mode.includes("source")) return "code";

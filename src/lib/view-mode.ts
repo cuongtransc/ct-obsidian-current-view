@@ -1,8 +1,8 @@
-export type ViewMode = "reading" | "source" | "live";
+export type ViewMode = "reading" | "source" | "live" | "readonly";
 
 export type ModeSource = "rule" | "frontmatter";
 
-const VALID_MODES: ViewMode[] = ["reading", "source", "live"];
+const VALID_MODES: ViewMode[] = ["reading", "source", "live", "readonly"];
 
 const isValidMode = (value: string | null | undefined): value is ViewMode => {
   return !!value && (VALID_MODES as string[]).includes(value);

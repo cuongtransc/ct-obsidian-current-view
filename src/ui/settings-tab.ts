@@ -108,6 +108,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       `${this.plugin.settings.customFrontmatterKey}: reading`,
       `${this.plugin.settings.customFrontmatterKey}: source`,
       `${this.plugin.settings.customFrontmatterKey}: live`,
+      `${this.plugin.settings.customFrontmatterKey}: readonly`,
     ];
 
     // === Folder Rules ===

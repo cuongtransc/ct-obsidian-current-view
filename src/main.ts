@@ -8,6 +8,7 @@ import {
   debounce,
   ViewState,
   Menu,
+  Notice,
 } from "obsidian";
 import { resolveViewModeDecision } from "./lib/view-mode";
 import {
@@ -130,7 +131,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       view: MarkdownView,
       leaf: WorkspaceLeaf
     ) => {
-      if (value === "reading") {
+      if (value === "reading" || value === "readonly") {
         viewState.state.mode = "preview";
         viewState.state.source = false;
       } else if (value === "source") {
@@ -174,6 +175,54 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       decorateNotebookNavigator(this);
     };
     this.registerEvent(this.app.workspace.on("layout-change", refreshDecorations));
+
+    // Guard: revert to reading mode if a readonly-locked file is switched to an editable mode
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        const leaf = this.app.workspace.activeLeaf;
+        if (!leaf) return;
+        const view = leaf.view instanceof MarkdownView ? leaf.view : null;
+        if (!view || !view.file) return;
+        if (view.getMode() === "preview") return;
+
+        const matchedRuleModes = collectMatchedRules(
+          this.app,
+          this.settings,
+          view.file,
+          (pattern) => {
+            if (!view.file) return false;
+            try {
+              return view.file.basename.match(pattern) !== null;
+            } catch {
+              return false;
+            }
+          }
+        );
+
+        const fileCache = view.file ? this.app.metadataCache.getFileCache(view.file) : null;
+        const rawFrontmatterValue = fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
+
+        const { mode: resolvedMode } = resolveViewModeDecision({
+          matchedRuleModes,
+          frontmatterValue: rawFrontmatterValue,
+          customFrontmatterKey: this.settings.customFrontmatterKey,
+        });
+
+        if (resolvedMode === "readonly") {
+          const state = leaf.getViewState();
+          if (state.state) {
+            state.state.mode = "preview";
+            state.state.source = false;
+          }
+          try {
+            leaf.setViewState(state);
+          } catch {
+            // Leaf may have been closed
+          }
+          new Notice("This file is locked as read-only");
+        }
+      })
+    );
     this.registerEvent(
       this.app.vault.on("rename", async (file, oldPath) => {
         const normalizedOld = normalizePath(oldPath);
