@@ -1,7 +1,7 @@
-import { normalizeFrontmatterMode } from "./view-mode";
+import { normalizeFrontmatterMode, parseRuleMode } from "./view-mode";
 import type { CurrentViewSettings } from "../config/settings";
 import { normalizePath, isPathWithin } from "../config/settings";
-import { TFile, App } from "obsidian";
+import { TFile, TFolder, TAbstractFile, App } from "obsidian";
 
 export type ViewLockMode = "reading" | "source" | "live" | "readonly";
 
@@ -73,4 +73,30 @@ export const resolveLockModeForPath = (
   }
 
   return null;
+};
+
+export const isPathReadonly = (
+  app: App,
+  settings: CurrentViewSettings,
+  path: string
+): boolean => {
+  const mode = resolveLockModeForPath(app, settings, path);
+  if (!mode) return false;
+  const parsed = parseRuleMode(mode, settings.customFrontmatterKey);
+  return parsed === "readonly";
+};
+
+export const isTreeReadonly = (
+  app: App,
+  settings: CurrentViewSettings,
+  file: TAbstractFile
+): boolean => {
+  if (file instanceof TFile) {
+    return isPathReadonly(app, settings, file.path);
+  }
+  if (file instanceof TFolder) {
+    if (isPathReadonly(app, settings, file.path)) return true;
+    return file.children.some((child) => isTreeReadonly(app, settings, child));
+  }
+  return false;
 };

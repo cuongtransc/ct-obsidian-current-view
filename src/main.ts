@@ -3,6 +3,7 @@ import {
   Plugin,
   MarkdownView,
   App,
+  TAbstractFile,
   TFile,
   TFolder,
   debounce,
@@ -17,7 +18,7 @@ import {
   migrateFolderRules,
   migrateFileLocks,
 } from "./config/settings";
-import { collectMatchedRules } from "./lib/rules";
+import { collectMatchedRules, isPathReadonly, isTreeReadonly } from "./lib/rules";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
 import { normalizePath, isPathWithin } from "./config/settings";
@@ -31,6 +32,10 @@ type MarkdownViewState = {
 export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
   openedFiles: Set<string>;
+  private _originalTrash!: (file: TAbstractFile, system: boolean) => Promise<void>;
+  private _originalDelete!: (file: TAbstractFile, force?: boolean) => Promise<void>;
+  private _originalPromptForDeletion: ((file: TAbstractFile) => Promise<void>) | null = null;
+  private _originalTrashFile: ((file: TAbstractFile) => Promise<void>) | null = null;
 
   async onload() {
     await this.loadSettings();
@@ -251,6 +256,56 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
     refreshDecorations();
 
+    // Guard: prevent deletion of readonly-locked files/folders
+    // Patch at multiple levels to cover all deletion code paths:
+    // 1. FileManager.promptForDeletion — UI-initiated delete (shows confirmation dialog)
+    // 2. FileManager.trashFile — silent trash (available since Obsidian 1.6.6)
+    // 3. Vault.trash / Vault.delete — low-level API calls
+    const readonlyDeleteGuard = (file: TAbstractFile): boolean => {
+      if (!this.settings.preventReadonlyDeletion) return false;
+      if (!isTreeReadonly(this.app, this.settings, file)) return false;
+      const msg = file instanceof TFolder && !isPathReadonly(this.app, this.settings, file.path)
+        ? "Cannot delete: folder contains read-only locked items"
+        : "Cannot delete: item is read-only locked";
+      new Notice(msg);
+      return true;
+    };
+
+    // @ts-ignore — promptForDeletion is an internal Obsidian API (since 0.15.0)
+    const fm = this.app.fileManager;
+    if (typeof fm.promptForDeletion === "function") {
+      this._originalPromptForDeletion = fm.promptForDeletion.bind(fm);
+      const origPrompt = this._originalPromptForDeletion!;
+      fm.promptForDeletion = async (file: TAbstractFile) => {
+        if (readonlyDeleteGuard(file)) return;
+        return origPrompt(file);
+      };
+    }
+
+    if (typeof fm.trashFile === "function") {
+      this._originalTrashFile = fm.trashFile.bind(fm);
+      const origTrashFile = this._originalTrashFile!;
+      fm.trashFile = async (file: TAbstractFile) => {
+        if (readonlyDeleteGuard(file)) return;
+        return origTrashFile(file);
+      };
+    }
+
+    this._originalTrash = this.app.vault.trash.bind(this.app.vault);
+    this._originalDelete = this.app.vault.delete.bind(this.app.vault);
+    const originalTrash = this._originalTrash;
+    const originalDelete = this._originalDelete;
+
+    this.app.vault.trash = async (file: TAbstractFile, system: boolean) => {
+      if (readonlyDeleteGuard(file)) return;
+      return originalTrash(file, system);
+    };
+
+    this.app.vault.delete = async (file: TAbstractFile, force?: boolean) => {
+      if (readonlyDeleteGuard(file)) return;
+      return originalDelete(file, force);
+    };
+
     // Initialize Notebook Navigator integration (if installed)
     initNotebookNavigatorIntegration(this);
   }
@@ -264,6 +319,12 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   }
 
   async onunload() {
+    // @ts-ignore — restore internal FileManager methods
+    const fm: any = this.app.fileManager;
+    if (this._originalPromptForDeletion) fm.promptForDeletion = this._originalPromptForDeletion;
+    if (this._originalTrashFile) fm.trashFile = this._originalTrashFile;
+    this.app.vault.trash = this._originalTrash;
+    this.app.vault.delete = this._originalDelete;
     clearDecorations();
     destroyNotebookNavigatorIntegration();
     resetViewsToDefault(this);

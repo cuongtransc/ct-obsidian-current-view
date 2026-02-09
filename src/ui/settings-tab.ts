@@ -76,6 +76,18 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           });
       });
 
+    new Setting(containerEl)
+      .setName("Prevent deletion of read-only items")
+      .setDesc("Block deletion of files and folders that are locked as read-only. Also prevents deleting folders that contain read-only items.")
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.preventReadonlyDeletion)
+          .onChange(async (value) => {
+            this.plugin.settings.preventReadonlyDeletion = value;
+            await this.plugin.saveSettings();
+          });
+      });
+
     // === Visual Feedback ===
     new Setting(containerEl).setName("Visual Feedback").setHeading();
 

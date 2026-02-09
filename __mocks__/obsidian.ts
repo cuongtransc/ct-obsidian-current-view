@@ -76,8 +76,10 @@ export class TFile {
 
 export class TFolder {
   path: string;
-  constructor(path: string) {
+  children: (TFile | TFolder)[];
+  constructor(path: string, children: (TFile | TFolder)[] = []) {
     this.path = path;
+    this.children = children;
   }
 }
 

@@ -13,6 +13,7 @@ export interface CurrentViewSettings {
   filePatterns: PatternRule[];
   showExplorerIcons: boolean;
   showLockNotifications: boolean;
+  preventReadonlyDeletion: boolean;
 }
 
 export const DEFAULT_SETTINGS: CurrentViewSettings = {
@@ -25,6 +26,7 @@ export const DEFAULT_SETTINGS: CurrentViewSettings = {
   filePatterns: [{ pattern: "", mode: "" }],
   showExplorerIcons: true,
   showLockNotifications: true,
+  preventReadonlyDeletion: false,
 };
 
 export const normalizePath = (path: string): string => {
