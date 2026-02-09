@@ -1,8 +1,8 @@
-import { Menu, Notice, TFolder, TFile, setIcon } from "obsidian";
+import { Menu, Notice, TFolder, TFile, MarkdownView, setIcon } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import type { ViewLockMode } from "../lib/rules";
 import { normalizePath } from "../config/settings";
-import { resolveLockModeForPath } from "../lib/rules";
+import { resolveLockModeForPath, isFileOverridingReadonlyFolder } from "../lib/rules";
 
 export type LockTarget = "file" | "folder";
 
@@ -15,27 +15,64 @@ export const addLockMenuItems = (
   plugin: CurrentViewSettingsPlugin
 ) => {
   const existing = resolveLockModeForPath(plugin.app, plugin.settings, path);
-  VIEW_LOCKS.filter((mode) => !existing || !existing.includes(mode)).forEach((mode) => {
-    menu.addItem((item) => {
-      item
-        .setTitle(`Lock ${mode.charAt(0).toUpperCase() + mode.slice(1)}`)
-        .setIcon("lock")
-        .onClick(async () => {
-          await setLock(plugin, target, path, mode);
-        });
+  const normalizedPath = normalizePath(path);
+  const hasExplicitFileRule = target === "file" && plugin.settings.filePatterns.some(
+    (r) => normalizePath(r.pattern) === normalizedPath
+  );
+  const inheritsReadonly = target === "file" && !hasExplicitFileRule
+    && existing && existing.includes("readonly");
+
+  // When inheriting readonly from folder, hide "Lock Live" (absorbed into "Unlock for Editing")
+  const hiddenModes: string[] = [];
+  if (inheritsReadonly) hiddenModes.push("live");
+
+  VIEW_LOCKS
+    .filter((mode) => !existing || !existing.includes(mode))
+    .filter((mode) => !hiddenModes.includes(mode))
+    .forEach((mode) => {
+      menu.addItem((item) => {
+        item
+          .setTitle(`Lock ${mode.charAt(0).toUpperCase() + mode.slice(1)}`)
+          .setIcon("lock")
+          .onClick(async () => {
+            await setLock(plugin, target, path, mode);
+          });
+      });
     });
-  });
 
   if (existing) {
     menu.addSeparator();
-    menu.addItem((item) =>
-      item
-        .setTitle("Unlock")
-        .setIcon("unlock")
-        .onClick(async () => {
-          await removeLock(plugin, target, path);
-        })
-    );
+    if (inheritsReadonly) {
+      // File inherits readonly from folder — offer to unlock for editing
+      menu.addItem((item) =>
+        item
+          .setTitle("Unlock for Editing")
+          .setIcon("unlock")
+          .onClick(async () => {
+            await removeLock(plugin, target, path);
+          })
+      );
+    } else if (target === "file" && hasExplicitFileRule
+      && isFileOverridingReadonlyFolder(plugin.settings, path, plugin.settings.customFrontmatterKey)) {
+      // File has an override inside a readonly folder — offer to revert
+      menu.addItem((item) =>
+        item
+          .setTitle("Revert to Folder")
+          .setIcon("lock")
+          .onClick(async () => {
+            await removeLock(plugin, target, path);
+          })
+      );
+    } else {
+      menu.addItem((item) =>
+        item
+          .setTitle("Unlock")
+          .setIcon("unlock")
+          .onClick(async () => {
+            await removeLock(plugin, target, path);
+          })
+      );
+    }
   }
 };
 
@@ -71,10 +108,33 @@ export const removeLock = async (
   path: string
 ) => {
   const normalizedPath = normalizePath(path);
+  let noticeMsg = `${target === "file" ? "File" : "Folder"} unlocked`;
+
   if (target === "file") {
-    plugin.settings.filePatterns = plugin.settings.filePatterns.filter(
-      (r) => normalizePath(r.pattern) !== normalizedPath
+    const hasExplicitFileRule = plugin.settings.filePatterns.some(
+      (r) => normalizePath(r.pattern) === normalizedPath
     );
+    if (hasExplicitFileRule) {
+      const wasOverridingReadonly = isFileOverridingReadonlyFolder(
+        plugin.settings, path, plugin.settings.customFrontmatterKey
+      );
+      // Remove file-level override (reverts to folder rule)
+      plugin.settings.filePatterns = plugin.settings.filePatterns.filter(
+        (r) => normalizePath(r.pattern) !== normalizedPath
+      );
+      if (wasOverridingReadonly) {
+        noticeMsg = "Reverted to folder rule";
+      }
+    } else {
+      // No file override — inherits from folder. If folder is readonly, unlock to live.
+      const effectiveMode = resolveLockModeForPath(plugin.app, plugin.settings, path);
+      if (effectiveMode && effectiveMode.includes("readonly")) {
+        const modeValue = `${plugin.settings.customFrontmatterKey}: live`;
+        plugin.settings.filePatterns.push({ pattern: normalizedPath, mode: modeValue });
+        noticeMsg = "Unlocked for editing";
+        switchActiveLeafToLive(plugin, normalizedPath);
+      }
+    }
   } else {
     plugin.settings.folderRules = plugin.settings.folderRules.filter(
       (r) => normalizePath(r.path) !== normalizedPath
@@ -83,7 +143,7 @@ export const removeLock = async (
   await plugin.saveSettings();
   decorateFileExplorer(plugin);
   if (plugin.settings.showLockNotifications) {
-    new Notice(`${target === "file" ? "File" : "Folder"} unlocked`);
+    new Notice(noticeMsg);
   }
 };
 
@@ -109,9 +169,20 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
         if (mode) {
           const badge: HTMLElement = existing || document.createElement("span");
           badge.className = "current-view-lock";
-          badge.setAttribute("aria-label", `Locked ${mode}`);
-          badge.innerHTML = "";
-          setIcon(badge, renderModeIcon(mode));
+          const overridesReadonly = isFileOverridingReadonlyFolder(
+            plugin.settings,
+            path,
+            plugin.settings.customFrontmatterKey
+          );
+          if (overridesReadonly) {
+            badge.setAttribute("aria-label", "Unlocked for editing");
+            badge.innerHTML = "";
+            setIcon(badge, "unlock");
+          } else {
+            badge.setAttribute("aria-label", `Locked ${mode}`);
+            badge.innerHTML = "";
+            setIcon(badge, renderModeIcon(mode));
+          }
           if (!existing) {
             targetEl.appendChild(badge);
           }
@@ -152,6 +223,25 @@ const renderModeIcon = (mode: string): string => {
   if (normalized === "live") return "pen-tool";
   if (normalized === "source") return "code";
   return "lock";
+};
+
+const switchActiveLeafToLive = (plugin: CurrentViewSettingsPlugin, normalizedPath: string) => {
+  const leaves = plugin.app.workspace.getLeavesOfType("markdown");
+  for (const leaf of leaves) {
+    const view = leaf.view instanceof MarkdownView ? leaf.view : null;
+    if (!view?.file) continue;
+    if (normalizePath(view.file.path) !== normalizedPath) continue;
+    const state = leaf.getViewState();
+    if (state.state) {
+      state.state.mode = "source";
+      state.state.source = false;
+    }
+    try {
+      leaf.setViewState(state);
+    } catch {
+      // Leaf may have been closed
+    }
+  }
 };
 
 export const clearDecorations = () => {

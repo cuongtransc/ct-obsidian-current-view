@@ -1,6 +1,6 @@
 import { resolveViewModeDecision, normalizeFrontmatterMode } from "../src/lib/view-mode";
 import { normalizePath, isPathWithin } from "../src/config/settings";
-import { isPathReadonly, isTreeReadonly } from "../src/lib/rules";
+import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder } from "../src/lib/rules";
 import { App, TFile, TFolder } from "obsidian";
 
 const key = "current view";
@@ -217,5 +217,51 @@ describe("isTreeReadonly", () => {
     const subFolder = new TFolder("root/sub", [deepFile]);
     const rootFolder = new TFolder("root", [subFolder]);
     expect(isTreeReadonly(app, settings, rootFolder)).toBe(true);
+  });
+});
+
+describe("isFileOverridingReadonlyFolder", () => {
+  const makeSettings = (overrides = {}) => ({
+    debounceTimeout: 300,
+    customFrontmatterKey: key,
+    ignoreAlreadyOpen: false,
+    ignoreForceViewAll: false,
+    folderRules: [],
+    explicitFileRules: [],
+    filePatterns: [],
+    showExplorerIcons: true,
+    showLockNotifications: true,
+    preventReadonlyDeletion: false,
+    ...overrides,
+  });
+
+  test("returns true when file has explicit rule overriding readonly folder", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: `${key}: readonly` }],
+      filePatterns: [{ pattern: "archive/editable.md", mode: `${key}: live` }],
+    });
+    expect(isFileOverridingReadonlyFolder(settings, "archive/editable.md", key)).toBe(true);
+  });
+
+  test("returns false when file has no explicit rule", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: `${key}: readonly` }],
+    });
+    expect(isFileOverridingReadonlyFolder(settings, "archive/note.md", key)).toBe(false);
+  });
+
+  test("returns false when parent folder is not readonly", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "docs", mode: `${key}: reading` }],
+      filePatterns: [{ pattern: "docs/note.md", mode: `${key}: live` }],
+    });
+    expect(isFileOverridingReadonlyFolder(settings, "docs/note.md", key)).toBe(false);
+  });
+
+  test("returns false when file has no parent folder rule", () => {
+    const settings = makeSettings({
+      filePatterns: [{ pattern: "random/note.md", mode: `${key}: live` }],
+    });
+    expect(isFileOverridingReadonlyFolder(settings, "random/note.md", key)).toBe(false);
   });
 });

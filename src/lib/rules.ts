@@ -86,6 +86,27 @@ export const isPathReadonly = (
   return parsed === "readonly";
 };
 
+export const isFileOverridingReadonlyFolder = (
+  settings: CurrentViewSettings,
+  path: string,
+  customFrontmatterKey: string
+): boolean => {
+  const normalizedPath = normalizePath(path);
+  const hasFileRule = settings.filePatterns.some(
+    (r) => normalizePath(r.pattern) === normalizedPath && r.mode
+  );
+  if (!hasFileRule) return false;
+
+  const folderRule = settings.folderRules
+    .filter((r) => r.path && r.mode && isPathWithin(normalizedPath, normalizePath(r.path)))
+    .sort((a, b) => a.path.length - b.path.length)
+    .pop();
+  if (!folderRule) return false;
+
+  const parsed = parseRuleMode(folderRule.mode, customFrontmatterKey);
+  return parsed === "readonly";
+};
+
 export const isTreeReadonly = (
   app: App,
   settings: CurrentViewSettings,
