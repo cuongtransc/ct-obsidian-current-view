@@ -38,7 +38,7 @@ const getNotebookNavigatorAPI = (plugin: CurrentViewSettingsPlugin): NotebookNav
 export const initNotebookNavigatorIntegration = (plugin: CurrentViewSettingsPlugin) => {
   // Try to register immediately
   tryRegisterMenus(plugin);
-  
+
   // Also try again after a delay, in case Notebook Navigator loads after us
   setTimeout(() => {
     if (!fileMenuDispose && !folderMenuDispose) {
@@ -55,14 +55,14 @@ export const initNotebookNavigatorIntegration = (plugin: CurrentViewSettingsPlug
  */
 const tryRegisterMenus = (plugin: CurrentViewSettingsPlugin) => {
   const api = getNotebookNavigatorAPI(plugin);
-  
+
   if (api?.menus) {
     // Register menu items using the official API
     fileMenuDispose = api.menus.registerFileMenu(({ addItem, file, selection }) => {
       if (selection.mode !== 'single') {
         return; // Only show menu for single file selection
       }
-      
+
       addLockMenuItemsToNotebookNavigator(addItem, file.path, "file", plugin);
     });
 

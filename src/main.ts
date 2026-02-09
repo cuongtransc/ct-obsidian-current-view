@@ -32,6 +32,7 @@ type MarkdownViewState = {
 export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
   openedFiles: Set<string>;
+  recentlyCreatedFiles: Set<string>;
   private _originalTrash!: (file: TAbstractFile, system: boolean) => Promise<void>;
   private _originalDelete!: (file: TAbstractFile, force?: boolean) => Promise<void>;
   private _originalPromptForDeletion: ((file: TAbstractFile) => Promise<void>) | null = null;
@@ -45,6 +46,15 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     this.addSettingTab(new CurrentViewSettingsTab(this.app, this));
 
     this.openedFiles = resetOpenedNotes(this.app);
+    this.recentlyCreatedFiles = new Set();
+
+    this.registerEvent(
+      this.app.vault.on("create", (file) => {
+        if (file instanceof TFile) {
+          this.recentlyCreatedFiles.add(file.path);
+        }
+      })
+    );
 
     const readViewModeFromFrontmatterAndToggle = async (leaf: WorkspaceLeaf) => {
       let view = leaf.view instanceof MarkdownView ? leaf.view : null;
@@ -86,6 +96,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
           mode: view.getMode() === "preview" ? "preview" : "source",
           source: view.getMode() !== "preview",
         };
+      }
+
+      if (view.file && this.recentlyCreatedFiles.delete(view.file.path)) {
+        await applyViewMode(typedState, "live", view, leaf);
+        if (true == this.settings.ignoreAlreadyOpen) {
+          this.openedFiles = resetOpenedNotes(this.app);
+        }
+        return;
       }
 
       const fileCache = view.file ? this.app.metadataCache.getFileCache(view.file) : null;
