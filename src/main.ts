@@ -24,6 +24,7 @@ import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } 
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
 import { normalizePath } from "./config/settings";
 import { CurrentViewSettingsTab } from "./ui/settings-tab";
+import { handleTabDedup } from "./lib/tab-dedup";
 
 type MarkdownViewState = {
   mode: "preview" | "source";
@@ -129,12 +130,24 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       }
     };
 
+    const viewModeHandler = this.settings.debounceTimeout === 0
+      ? readViewModeFromFrontmatterAndToggle
+      : debounce(readViewModeFromFrontmatterAndToggle, this.settings.debounceTimeout);
+
     this.registerEvent(
       this.app.workspace.on(
         "active-leaf-change",
-        this.settings.debounceTimeout === 0
-          ? readViewModeFromFrontmatterAndToggle
-          : debounce(readViewModeFromFrontmatterAndToggle, this.settings.debounceTimeout)
+        (leaf: WorkspaceLeaf) => {
+          if (this.settings.deduplicateTabs && leaf) {
+            const deduped = handleTabDedup(
+              leaf,
+              (type) => this.app.workspace.getLeavesOfType(type),
+              (l, opts) => this.app.workspace.setActiveLeaf(l, opts)
+            );
+            if (deduped) return;
+          }
+          viewModeHandler(leaf);
+        }
       )
     );
 

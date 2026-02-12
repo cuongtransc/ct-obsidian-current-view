@@ -14,6 +14,7 @@ export interface CurrentViewSettings {
   showExplorerIcons: boolean;
   showLockNotifications: boolean;
   preventReadonlyDeletion: boolean;
+  deduplicateTabs: boolean;
 }
 
 export const DEFAULT_SETTINGS: CurrentViewSettings = {
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: CurrentViewSettings = {
   showExplorerIcons: true,
   showLockNotifications: true,
   preventReadonlyDeletion: false,
+  deduplicateTabs: false,
 };
 
 export const normalizePath = (path: string): string => {

@@ -88,6 +88,18 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           });
       });
 
+    new Setting(containerEl)
+      .setName("Deduplicate tabs")
+      .setDesc("When opening a note that's already open in the current pane, focus the existing tab instead of opening a duplicate.")
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.deduplicateTabs)
+          .onChange(async (value) => {
+            this.plugin.settings.deduplicateTabs = value;
+            await this.plugin.saveSettings();
+          });
+      });
+
     // === Visual Feedback ===
     new Setting(containerEl).setName("Visual Feedback").setHeading();
 
