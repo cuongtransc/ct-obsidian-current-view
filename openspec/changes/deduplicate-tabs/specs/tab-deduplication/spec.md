@@ -33,13 +33,17 @@ When a duplicate is detected, the plugin SHALL close the duplicate tab using nav
 ### Requirement: Pinned tab preservation
 The plugin SHALL respect pinned tabs during deduplication.
 
-#### Scenario: Active (new) tab is pinned
-- **WHEN** a duplicate is detected but the newly-opened (active) tab is pinned
-- **THEN** the plugin SHALL NOT close the pinned tab — leave both tabs open
+#### Scenario: Active (new) tab is pinned, existing is not
+- **WHEN** a duplicate is detected, the active tab is pinned, and the existing tab is not pinned
+- **THEN** the plugin SHALL close the unpinned existing tab and keep the pinned active tab focused
 
 #### Scenario: Existing tab is pinned, new tab is not
 - **WHEN** a duplicate is detected, the existing tab is pinned, and the new tab is not pinned
 - **THEN** the plugin SHALL focus the pinned existing tab and close the unpinned duplicate
+
+#### Scenario: Both tabs are pinned
+- **WHEN** a duplicate is detected and both the active and existing tabs are pinned
+- **THEN** the plugin SHALL leave both tabs open
 
 ### Requirement: Ephemeral state preservation
 The plugin SHALL preserve cursor position and scroll state when focusing an existing tab.
