@@ -106,7 +106,9 @@ const addLockMenuItemsToNotebookNavigator = (
   const existing = resolveLockModeForPath(plugin.app, plugin.settings, path);
 
   // Add lock options for modes that aren't already set
-  VALID_MODES.filter((mode) => existing !== mode).forEach((mode) => {
+  VALID_MODES.filter((mode) => existing !== mode)
+    .filter((mode) => mode !== "source")
+    .forEach((mode) => {
     addItem((item) => {
       item
         .setTitle(`Lock ${mode.charAt(0).toUpperCase() + mode.slice(1)}`)

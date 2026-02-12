@@ -34,6 +34,7 @@ export const addLockMenuItems = (
     VALID_MODES
       .filter((mode) => existing !== mode)
       .filter((mode) => !hiddenModes.includes(mode))
+      .filter((mode) => mode !== "source")
       .forEach((mode) => {
         menu.addItem((item) => {
           item
