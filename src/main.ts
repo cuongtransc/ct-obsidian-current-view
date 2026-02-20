@@ -19,7 +19,7 @@ import {
   migrateFileLocks,
   migrateEncodedModes,
 } from "./config/settings";
-import { resolveForView, isPathReadonly, isTreeReadonly } from "./lib/rules";
+import { resolveForView, isPathReadonly, isTreeReadonly, isEscapingReadonlyFolder } from "./lib/rules";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
 import { normalizePath } from "./config/settings";
@@ -39,6 +39,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   private _originalDelete!: (file: TAbstractFile, force?: boolean) => Promise<void>;
   private _originalPromptForDeletion: ((file: TAbstractFile) => Promise<void>) | null = null;
   private _originalTrashFile: ((file: TAbstractFile) => Promise<void>) | null = null;
+  private _originalRenameFile: ((file: TAbstractFile, newPath: string) => Promise<void>) | null = null;
 
   async onload() {
     await this.loadSettings();
@@ -233,7 +234,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     // 2. FileManager.trashFile — silent trash (available since Obsidian 1.6.6)
     // 3. Vault.trash / Vault.delete — low-level API calls
     const readonlyDeleteGuard = (file: TAbstractFile): boolean => {
-      if (!this.settings.preventReadonlyDeletion) return false;
+      if (!this.settings.preventReadonlyModification) return false;
       if (!isTreeReadonly(this.app, this.settings, file)) return false;
       const msg = file instanceof TFolder && !isPathReadonly(this.app, this.settings, file.path)
         ? "Cannot delete: folder contains read-only locked items"
@@ -277,12 +278,36 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       return originalDelete(file, force);
     };
 
+    // Guard: prevent moving files/folders out of readonly-locked folders
+    // Patch FileManager.renameFile — handles drag-and-drop and rename dialog moves
+    if (typeof fm.renameFile === "function") {
+      this._originalRenameFile = fm.renameFile.bind(fm);
+      const origRenameFile = this._originalRenameFile!;
+      fm.renameFile = async (file: TAbstractFile, newPath: string) => {
+        if (
+          this.settings.preventReadonlyModification &&
+          isEscapingReadonlyFolder(this.settings, file.path, newPath)
+        ) {
+          new Notice("Cannot move: item is inside a read-only folder");
+          return;
+        }
+        return origRenameFile(file, newPath);
+      };
+    }
+
     // Initialize Notebook Navigator integration (if installed)
     initNotebookNavigatorIntegration(this);
   }
 
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const raw = await this.loadData();
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, raw);
+    // Migrate preventReadonlyDeletion → preventReadonlyModification
+    if (raw && "preventReadonlyDeletion" in raw) {
+      this.settings.preventReadonlyModification = raw.preventReadonlyDeletion;
+      delete (this.settings as any).preventReadonlyDeletion;
+      await this.saveSettings();
+    }
   }
 
   async saveSettings() {
@@ -294,6 +319,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     const fm: any = this.app.fileManager;
     if (this._originalPromptForDeletion) fm.promptForDeletion = this._originalPromptForDeletion;
     if (this._originalTrashFile) fm.trashFile = this._originalTrashFile;
+    if (this._originalRenameFile) fm.renameFile = this._originalRenameFile;
     this.app.vault.trash = this._originalTrash;
     this.app.vault.delete = this._originalDelete;
     clearDecorations();

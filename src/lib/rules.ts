@@ -149,6 +149,18 @@ export const isFileOverridingReadonlyFolder = (
   return folderRule.mode === "readonly";
 };
 
+export const isEscapingReadonlyFolder = (
+  settings: CurrentViewSettings,
+  oldPath: string,
+  newPath: string
+): boolean => {
+  const folderRule = findDeepestFolderRule(settings, normalizePath(oldPath));
+  if (!folderRule || folderRule.mode !== "readonly") return false;
+  const folderRoot = normalizePath(folderRule.path);
+  const normalizedNew = normalizePath(newPath);
+  return !normalizedNew.startsWith(folderRoot + "/") && normalizedNew !== folderRoot;
+};
+
 export const isTreeReadonly = (
   app: App,
   settings: CurrentViewSettings,

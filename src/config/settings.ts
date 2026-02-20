@@ -13,7 +13,7 @@ export interface CurrentViewSettings {
   filePatterns: PatternRule[];
   showExplorerIcons: boolean;
   showLockNotifications: boolean;
-  preventReadonlyDeletion: boolean;
+  preventReadonlyModification: boolean;
   deduplicateTabs: boolean;
 }
 
@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: CurrentViewSettings = {
   filePatterns: [{ pattern: "", mode: "" }],
   showExplorerIcons: true,
   showLockNotifications: true,
-  preventReadonlyDeletion: false,
+  preventReadonlyModification: false,
   deduplicateTabs: false,
 };
 

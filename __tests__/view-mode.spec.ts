@@ -1,6 +1,6 @@
 import { resolveViewModeDecision, normalizeFrontmatterMode } from "../src/lib/view-mode";
-import { normalizePath, isPathWithin } from "../src/config/settings";
-import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder } from "../src/lib/rules";
+import { normalizePath, isPathWithin, DEFAULT_SETTINGS } from "../src/config/settings";
+import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder, isEscapingReadonlyFolder } from "../src/lib/rules";
 import { App, TFile, TFolder } from "obsidian";
 
 const key = "current view";
@@ -104,7 +104,7 @@ describe("isPathReadonly", () => {
     filePatterns: [],
     showExplorerIcons: true,
     showLockNotifications: true,
-    preventReadonlyDeletion: false,
+    preventReadonlyModification: false,
     ...overrides,
   });
 
@@ -150,7 +150,7 @@ describe("isTreeReadonly", () => {
     filePatterns: [],
     showExplorerIcons: true,
     showLockNotifications: true,
-    preventReadonlyDeletion: false,
+    preventReadonlyModification: false,
     ...overrides,
   });
 
@@ -223,7 +223,7 @@ describe("isFileOverridingReadonlyFolder", () => {
     filePatterns: [],
     showExplorerIcons: true,
     showLockNotifications: true,
-    preventReadonlyDeletion: false,
+    preventReadonlyModification: false,
     ...overrides,
   });
 
@@ -255,5 +255,62 @@ describe("isFileOverridingReadonlyFolder", () => {
       filePatterns: [{ pattern: "random/note.md", mode: "live" }],
     });
     expect(isFileOverridingReadonlyFolder(settings, "random/note.md")).toBe(false);
+  });
+});
+
+describe("isEscapingReadonlyFolder", () => {
+  const makeSettings = (overrides = {}) => ({
+    ...DEFAULT_SETTINGS,
+    folderRules: [],
+    filePatterns: [],
+    ...overrides,
+  });
+
+  test("returns true when file is moved out of readonly folder", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(isEscapingReadonlyFolder(settings, "archive/notes.md", "inbox/notes.md")).toBe(true);
+  });
+
+  test("returns true when child folder is moved out of readonly folder", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(isEscapingReadonlyFolder(settings, "archive/2024", "projects/2024")).toBe(true);
+  });
+
+  test("returns false when file is renamed within the same readonly folder", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(isEscapingReadonlyFolder(settings, "archive/notes.md", "archive/meeting-notes.md")).toBe(false);
+  });
+
+  test("returns false when source folder has no readonly rule", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "docs", mode: "reading" }],
+    });
+    expect(isEscapingReadonlyFolder(settings, "docs/note.md", "inbox/note.md")).toBe(false);
+  });
+
+  test("returns false when source has no folder rule at all", () => {
+    const settings = makeSettings();
+    expect(isEscapingReadonlyFolder(settings, "random/note.md", "inbox/note.md")).toBe(false);
+  });
+
+  test("returns false when moving into a sub-folder within the readonly folder", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(isEscapingReadonlyFolder(settings, "archive/notes.md", "archive/2024/notes.md")).toBe(false);
+  });
+});
+
+describe("settings migration: preventReadonlyDeletion → preventReadonlyModification", () => {
+  test("DEFAULT_SETTINGS uses preventReadonlyModification, not preventReadonlyDeletion", () => {
+    expect("preventReadonlyModification" in DEFAULT_SETTINGS).toBe(true);
+    expect("preventReadonlyDeletion" in DEFAULT_SETTINGS).toBe(false);
+    expect(DEFAULT_SETTINGS.preventReadonlyModification).toBe(false);
   });
 });

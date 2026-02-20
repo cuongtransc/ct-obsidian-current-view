@@ -77,13 +77,13 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName("Prevent deletion of read-only items")
-      .setDesc("Block deletion of files and folders that are locked as read-only. Also prevents deleting folders that contain read-only items.")
+      .setName("Prevent deletion and moving of read-only items")
+      .setDesc("Block deletion and moving of files and folders that are locked as read-only. Also prevents deleting or moving folders that contain read-only items.")
       .addToggle((toggle) => {
         toggle
-          .setValue(this.plugin.settings.preventReadonlyDeletion)
+          .setValue(this.plugin.settings.preventReadonlyModification)
           .onChange(async (value) => {
-            this.plugin.settings.preventReadonlyDeletion = value;
+            this.plugin.settings.preventReadonlyModification = value;
             await this.plugin.saveSettings();
           });
       });
