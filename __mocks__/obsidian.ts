@@ -67,10 +67,12 @@ export class TFile {
   basename: string;
   parent: TFolder | null;
   path: string;
+  stat: { size: number; ctime: number; mtime: number };
   constructor(path: string) {
     this.path = path;
     this.basename = path.split("/").pop() || path;
     this.parent = null;
+    this.stat = { size: 0, ctime: 0, mtime: 0 };
   }
 }
 
