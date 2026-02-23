@@ -161,18 +161,19 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       const { mode: resolvedMode } = resolveForView(this.app, this.settings, view.file);
       if (resolvedMode !== "readonly") return;
 
+      const filePath = view.file.path;
+      if (this.readonlyApplied.get(leaf) !== filePath) {
+        this.readonlyApplied.set(leaf, filePath);
+        return;
+      }
+
       const rawState = leaf.getViewState();
       const typedState = rawState as ViewState & { state: MarkdownViewState };
       if (!typedState.state) {
         typedState.state = { mode: "preview", source: false };
       }
       applyViewMode(typedState, "readonly", leaf);
-
-      const filePath = view.file.path;
-      if (this.readonlyApplied.get(leaf) === filePath) {
-        new Notice("This file is locked as read-only");
-      }
-      this.readonlyApplied.set(leaf, filePath);
+      new Notice("This file is locked as read-only");
     };
     this.registerEvent(this.app.workspace.on("layout-change", enforceReadonlyGuard));
     this.registerEvent(
