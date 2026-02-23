@@ -3,9 +3,12 @@ import { App, TFolder } from "obsidian";
 export type PathRule = { path: string; mode: string };
 export type PatternRule = { pattern: string; mode: string };
 
+export type DefaultMode = "reading" | "source" | "live" | "obsidian-default";
+
 export interface CurrentViewSettings {
   debounceTimeout: number;
   customFrontmatterKey: string;
+  defaultMode: DefaultMode;
   ignoreAlreadyOpen: boolean;
   ignoreForceViewAll: boolean;
   folderRules: PathRule[];
@@ -19,7 +22,8 @@ export interface CurrentViewSettings {
 
 export const DEFAULT_SETTINGS: CurrentViewSettings = {
   debounceTimeout: 300,
-  customFrontmatterKey: "current view",
+  customFrontmatterKey: "current_view",
+  defaultMode: "obsidian-default",
   ignoreAlreadyOpen: false,
   ignoreForceViewAll: false,
   folderRules: [{ path: "", mode: "" }],
@@ -103,6 +107,17 @@ export const migrateFileLocks = async (
   });
   if (changed) {
     settings.explicitFileRules = [];
+    await save();
+  }
+};
+
+// Migrate legacy default frontmatter key "current view" → "current_view"
+export const migrateFrontmatterKey = async (
+  settings: CurrentViewSettings,
+  save: () => Promise<void>
+) => {
+  if (settings.customFrontmatterKey === "current view") {
+    settings.customFrontmatterKey = "current_view";
     await save();
   }
 };

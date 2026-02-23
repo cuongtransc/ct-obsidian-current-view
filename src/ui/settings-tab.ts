@@ -27,10 +27,10 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       .setDesc("Custom frontmatter field to define view mode per note.")
       .addText((text) => {
         text
-          .setPlaceholder("current view")
+          .setPlaceholder("current_view")
           .setValue(this.plugin.settings.customFrontmatterKey)
           .onChange(async (value) => {
-            this.plugin.settings.customFrontmatterKey = value || "current view";
+            this.plugin.settings.customFrontmatterKey = value || "current_view";
             await this.plugin.saveSettings();
             this.display(); // Refresh to update dropdowns
           });
@@ -45,6 +45,21 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           .onChange(async (value) => {
             const num = Number(value);
             this.plugin.settings.debounceTimeout = isNaN(num) ? 300 : num;
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName("Default view mode")
+      .setDesc("Fallback mode for notes with no matching rules or frontmatter. Rules and frontmatter always take priority.")
+      .addDropdown((cb) => {
+        cb.addOption("obsidian-default", "Obsidian Default");
+        cb.addOption("reading", "Reading");
+        cb.addOption("source", "Source");
+        cb.addOption("live", "Live Preview");
+        cb.setValue(this.plugin.settings.defaultMode)
+          .onChange(async (value) => {
+            this.plugin.settings.defaultMode = value as any;
             await this.plugin.saveSettings();
           });
       });

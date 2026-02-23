@@ -18,6 +18,7 @@ import {
   migrateFolderRules,
   migrateFileLocks,
   migrateEncodedModes,
+  migrateFrontmatterKey,
 } from "./config/settings";
 import { resolveForView, isPathReadonly, isTreeReadonly, isEscapingReadonlyFolder } from "./lib/rules";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
@@ -46,6 +47,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     await migrateFolderRules(this.app, this.settings, () => this.saveSettings());
     await migrateFileLocks(this.settings, () => this.saveSettings());
     await migrateEncodedModes(this.settings, () => this.saveSettings());
+    await migrateFrontmatterKey(this.settings, () => this.saveSettings());
 
     this.addSettingTab(new CurrentViewSettingsTab(this.app, this));
 
@@ -106,25 +108,29 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         return;
       }
 
-      // @ts-ignore
-      const defaultViewMode = this.app.vault.getConfig("defaultViewMode") || "source";
-      // @ts-ignore
-      const livePreviewConfig = this.app.vault.getConfig("livePreview");
-      const defaultEditingModeIsLivePreview = livePreviewConfig === undefined ? true : livePreviewConfig;
-
       if (!this.settings.ignoreForceViewAll) {
-        if (typedState.state) {
-          if (view.getMode() !== defaultViewMode) {
-            typedState.state.mode = defaultViewMode;
+        if (this.settings.defaultMode !== "obsidian-default") {
+          await applyViewMode(typedState, this.settings.defaultMode, leaf);
+        } else {
+          // @ts-ignore
+          const defaultViewMode = this.app.vault.getConfig("defaultViewMode") || "source";
+          // @ts-ignore
+          const livePreviewConfig = this.app.vault.getConfig("livePreview");
+          const defaultEditingModeIsLivePreview = livePreviewConfig === undefined ? true : livePreviewConfig;
+
+          if (typedState.state) {
+            if (view.getMode() !== defaultViewMode) {
+              typedState.state.mode = defaultViewMode;
+            }
+
+            typedState.state.source = defaultEditingModeIsLivePreview ? false : true;
           }
 
-          typedState.state.source = defaultEditingModeIsLivePreview ? false : true;
-        }
-
-        try {
-          await leaf.setViewState(typedState);
-        } catch {
-          // Leaf may have been closed during async operation
+          try {
+            await leaf.setViewState(typedState);
+          } catch {
+            // Leaf may have been closed during async operation
+          }
         }
 
         this.openedFiles = resetOpenedNotes(this.app);

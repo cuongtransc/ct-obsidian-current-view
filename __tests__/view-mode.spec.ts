@@ -1,9 +1,10 @@
-import { resolveViewModeDecision, normalizeFrontmatterMode } from "../src/lib/view-mode";
-import { normalizePath, isPathWithin, DEFAULT_SETTINGS } from "../src/config/settings";
+import { resolveViewModeDecision, normalizeFrontmatterMode, viewModeToState } from "../src/lib/view-mode";
+import { normalizePath, isPathWithin, DEFAULT_SETTINGS, migrateFrontmatterKey } from "../src/config/settings";
+import type { DefaultMode } from "../src/config/settings";
 import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder, isEscapingReadonlyFolder } from "../src/lib/rules";
 import { App, TFile, TFolder } from "obsidian";
 
-const key = "current view";
+const key = "current_view";
 
 describe("resolveViewModeDecision", () => {
   test("prefers last matching rule, giving file patterns higher priority than folders", () => {
@@ -312,5 +313,86 @@ describe("settings migration: preventReadonlyDeletion → preventReadonlyModific
     expect("preventReadonlyModification" in DEFAULT_SETTINGS).toBe(true);
     expect("preventReadonlyDeletion" in DEFAULT_SETTINGS).toBe(false);
     expect(DEFAULT_SETTINGS.preventReadonlyModification).toBe(false);
+  });
+});
+
+describe("defaultMode setting", () => {
+  test("DEFAULT_SETTINGS.defaultMode is obsidian-default", () => {
+    expect(DEFAULT_SETTINGS.defaultMode).toBe("obsidian-default");
+  });
+
+  test.each([
+    ["reading", { mode: "preview", source: false }],
+    ["source", { mode: "source", source: true }],
+    ["live", { mode: "source", source: false }],
+  ] as const)(
+    "defaultMode '%s' maps to correct view state when no rules match",
+    (defaultMode, expected) => {
+      // resolveViewModeDecision returns null → plugin applies defaultMode via viewModeToState
+      const decision = resolveViewModeDecision({
+        matchedRuleModes: [],
+        frontmatterValue: null,
+      });
+      expect(decision.mode).toBeNull();
+      expect(viewModeToState(defaultMode as any)).toEqual(expected);
+    }
+  );
+
+  test("rules take priority over defaultMode", () => {
+    const decision = resolveViewModeDecision({
+      matchedRuleModes: ["source"],
+      frontmatterValue: null,
+    });
+    // Rule matched → defaultMode never consulted
+    expect(decision.mode).toBe("source");
+    expect(decision.source).toBe("rule");
+  });
+
+  test("frontmatter takes priority over defaultMode", () => {
+    const decision = resolveViewModeDecision({
+      matchedRuleModes: [],
+      frontmatterValue: "live",
+    });
+    // Frontmatter matched → defaultMode never consulted
+    expect(decision.mode).toBe("live");
+    expect(decision.source).toBe("frontmatter");
+  });
+
+  test("ignoreForceViewAll means defaultMode is not applied (decision returns null, fallback skipped)", () => {
+    // When ignoreForceViewAll is true and no rule/frontmatter matches,
+    // the plugin skips the entire fallback branch (including defaultMode).
+    // This is a main.ts integration concern, but we verify the decision is null:
+    const decision = resolveViewModeDecision({
+      matchedRuleModes: [],
+      frontmatterValue: null,
+    });
+    expect(decision.mode).toBeNull();
+    // With ignoreForceViewAll=true, main.ts won't enter the fallback → no mode applied
+  });
+});
+
+describe("migrateFrontmatterKey", () => {
+  test("migrates 'current view' to 'current_view'", async () => {
+    const settings = { ...DEFAULT_SETTINGS, customFrontmatterKey: "current view" };
+    const save = vi.fn().mockResolvedValue(undefined);
+    await migrateFrontmatterKey(settings, save);
+    expect(settings.customFrontmatterKey).toBe("current_view");
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  test("leaves other custom keys unchanged", async () => {
+    const settings = { ...DEFAULT_SETTINGS, customFrontmatterKey: "my-view-mode" };
+    const save = vi.fn().mockResolvedValue(undefined);
+    await migrateFrontmatterKey(settings, save);
+    expect(settings.customFrontmatterKey).toBe("my-view-mode");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test("does not migrate the new default", async () => {
+    const settings = { ...DEFAULT_SETTINGS, customFrontmatterKey: "current_view" };
+    const save = vi.fn().mockResolvedValue(undefined);
+    await migrateFrontmatterKey(settings, save);
+    expect(settings.customFrontmatterKey).toBe("current_view");
+    expect(save).not.toHaveBeenCalled();
   });
 });
