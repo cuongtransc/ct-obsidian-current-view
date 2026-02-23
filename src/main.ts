@@ -41,6 +41,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   private _originalPromptForDeletion: ((file: TAbstractFile) => Promise<void>) | null = null;
   private _originalTrashFile: ((file: TAbstractFile) => Promise<void>) | null = null;
   private _originalRenameFile: ((file: TAbstractFile, newPath: string) => Promise<void>) | null = null;
+  private readonlyApplied = new WeakMap<WorkspaceLeaf, string>();
 
   async onload() {
     await this.loadSettings();
@@ -102,6 +103,9 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
       if (resolvedMode) {
         await applyViewMode(typedState, resolvedMode, leaf);
+        if (resolvedMode === "readonly" && view.file) {
+          this.readonlyApplied.set(leaf, view.file.path);
+        }
         if (source === "frontmatter" && true == this.settings.ignoreAlreadyOpen) {
           this.openedFiles = resetOpenedNotes(this.app);
         }
@@ -202,7 +206,11 @@ export default class CurrentViewSettingsPlugin extends Plugin {
           } catch {
             // Leaf may have been closed
           }
-          new Notice("This file is locked as read-only");
+          const filePath = view.file.path;
+          if (this.readonlyApplied.get(leaf) === filePath) {
+            new Notice("This file is locked as read-only");
+          }
+          this.readonlyApplied.set(leaf, filePath);
         }
       })
     );
