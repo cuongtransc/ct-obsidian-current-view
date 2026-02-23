@@ -1,3 +1,5 @@
+import type { App } from "obsidian";
+
 export type ViewMode = "reading" | "source" | "live" | "readonly";
 
 export type ModeSource = "rule" | "frontmatter";
@@ -62,4 +64,13 @@ export const resolveViewModeDecision = ({
   }
 
   return { mode: null, source: null };
+};
+
+export const getObsidianDefaultAsViewMode = (app: App): ViewMode => {
+  // @ts-ignore — getConfig is an internal Obsidian API
+  const defaultViewMode = app.vault.getConfig("defaultViewMode") || "source";
+  if (defaultViewMode === "preview") return "reading";
+  // @ts-ignore
+  const livePreview = app.vault.getConfig("livePreview");
+  return (livePreview === undefined || livePreview) ? "live" : "source";
 };

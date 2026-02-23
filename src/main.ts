@@ -11,7 +11,8 @@ import {
   Menu,
   Notice,
 } from "obsidian";
-import { viewModeToState } from "./lib/view-mode";
+import { viewModeToState, getObsidianDefaultAsViewMode } from "./lib/view-mode";
+import type { ModeSource } from "./lib/view-mode";
 import {
   CurrentViewSettings,
   DEFAULT_SETTINGS,
@@ -31,6 +32,10 @@ type MarkdownViewState = {
   mode: "preview" | "source";
   source: boolean;
 };
+
+type LeafModeResult =
+  | { action: "apply"; mode: string; source: ModeSource | null; resetOpenedFiles: boolean }
+  | { action: "skip"; resetOpenedFiles: boolean };
 
 export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
@@ -63,87 +68,51 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       })
     );
 
-    const readViewModeFromFrontmatterAndToggle = async (leaf: WorkspaceLeaf) => {
-      let view = leaf.view instanceof MarkdownView ? leaf.view : null;
+    const handleActiveLeafChange = async (leaf: WorkspaceLeaf) => {
+      const view = leaf.view instanceof MarkdownView ? leaf.view : null;
 
-      if (null === view) {
-        if (true == this.settings.ignoreAlreadyOpen) {
+      if (!view) {
+        if (this.settings.ignoreAlreadyOpen) {
           this.openedFiles = resetOpenedNotes(this.app);
         }
         return;
       }
 
-      if (
-        true == this.settings.ignoreAlreadyOpen &&
-        view.file !== null &&
-        alreadyOpen(view.file, this.openedFiles)
-      ) {
-        this.openedFiles = resetOpenedNotes(this.app);
-        return;
-      }
+      const result = resolveLeafMode(
+        this.app,
+        this.settings,
+        view,
+        this.recentlyCreatedFiles,
+        this.openedFiles
+      );
 
-      const rawState = leaf.getViewState();
-      const typedState = rawState as ViewState & { state: MarkdownViewState };
-      if (!typedState.state) {
-        typedState.state = {
-          mode: view.getMode() === "preview" ? "preview" : "source",
-          source: view.getMode() !== "preview",
-        };
-      }
+      if (result.action === "apply") {
+        if (view.file) this.recentlyCreatedFiles.delete(view.file.path);
 
-      if (view.file && this.recentlyCreatedFiles.delete(view.file.path)) {
-        await applyViewMode(typedState, "live", leaf);
-        if (true == this.settings.ignoreAlreadyOpen) {
-          this.openedFiles = resetOpenedNotes(this.app);
+        const rawState = leaf.getViewState();
+        const typedState = rawState as ViewState & { state: MarkdownViewState };
+        if (!typedState.state) {
+          typedState.state = {
+            mode: view.getMode() === "preview" ? "preview" : "source",
+            source: view.getMode() !== "preview",
+          };
         }
-        return;
-      }
 
-      const { mode: resolvedMode, source } = resolveForView(this.app, this.settings, view.file);
+        await applyViewMode(typedState, result.mode, leaf);
 
-      if (resolvedMode) {
-        await applyViewMode(typedState, resolvedMode, leaf);
-        if (resolvedMode === "readonly" && view.file) {
+        if (result.mode === "readonly" && view.file) {
           this.readonlyApplied.set(leaf, view.file.path);
         }
-        if (source === "frontmatter" && true == this.settings.ignoreAlreadyOpen) {
-          this.openedFiles = resetOpenedNotes(this.app);
-        }
-        return;
       }
 
-      if (!this.settings.ignoreForceViewAll) {
-        if (this.settings.defaultMode !== "obsidian-default") {
-          await applyViewMode(typedState, this.settings.defaultMode, leaf);
-        } else {
-          // @ts-ignore
-          const defaultViewMode = this.app.vault.getConfig("defaultViewMode") || "source";
-          // @ts-ignore
-          const livePreviewConfig = this.app.vault.getConfig("livePreview");
-          const defaultEditingModeIsLivePreview = livePreviewConfig === undefined ? true : livePreviewConfig;
-
-          if (typedState.state) {
-            if (view.getMode() !== defaultViewMode) {
-              typedState.state.mode = defaultViewMode;
-            }
-
-            typedState.state.source = defaultEditingModeIsLivePreview ? false : true;
-          }
-
-          try {
-            await leaf.setViewState(typedState);
-          } catch {
-            // Leaf may have been closed during async operation
-          }
-        }
-
+      if (result.resetOpenedFiles) {
         this.openedFiles = resetOpenedNotes(this.app);
       }
     };
 
     const viewModeHandler = this.settings.debounceTimeout === 0
-      ? readViewModeFromFrontmatterAndToggle
-      : debounce(readViewModeFromFrontmatterAndToggle, this.settings.debounceTimeout);
+      ? handleActiveLeafChange
+      : debounce(handleActiveLeafChange, this.settings.debounceTimeout);
 
     this.registerEvent(
       this.app.workspace.on(
@@ -181,39 +150,31 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     };
     this.registerEvent(this.app.workspace.on("layout-change", refreshDecorations));
 
-    // Guard: revert to reading mode if a readonly-locked file is switched to an editable mode
-    this.registerEvent(
-      this.app.workspace.on("layout-change", () => {
-        const leaf = this.app.workspace.activeLeaf;
-        if (!leaf) return;
-        const view = leaf.view instanceof MarkdownView ? leaf.view : null;
-        if (!view || !view.file) return;
-        if (view.getMode() === "preview") return;
+    const enforceReadonlyGuard = () => {
+      const leaf = this.app.workspace.activeLeaf;
+      if (!leaf) return;
+      const view = leaf.view instanceof MarkdownView ? leaf.view : null;
+      if (!view || !view.file) return;
+      if (view.getMode() === "preview") return;
+      if (this.recentlyCreatedFiles.has(view.file.path)) return;
 
-        // Skip guard for recently created files so they stay in Live Preview
-        if (this.recentlyCreatedFiles.has(view.file.path)) return;
+      const { mode: resolvedMode } = resolveForView(this.app, this.settings, view.file);
+      if (resolvedMode !== "readonly") return;
 
-        const { mode: resolvedMode } = resolveForView(this.app, this.settings, view.file);
+      const rawState = leaf.getViewState();
+      const typedState = rawState as ViewState & { state: MarkdownViewState };
+      if (!typedState.state) {
+        typedState.state = { mode: "preview", source: false };
+      }
+      applyViewMode(typedState, "readonly", leaf);
 
-        if (resolvedMode === "readonly") {
-          const state = leaf.getViewState();
-          if (state.state) {
-            state.state.mode = "preview";
-            state.state.source = false;
-          }
-          try {
-            leaf.setViewState(state);
-          } catch {
-            // Leaf may have been closed
-          }
-          const filePath = view.file.path;
-          if (this.readonlyApplied.get(leaf) === filePath) {
-            new Notice("This file is locked as read-only");
-          }
-          this.readonlyApplied.set(leaf, filePath);
-        }
-      })
-    );
+      const filePath = view.file.path;
+      if (this.readonlyApplied.get(leaf) === filePath) {
+        new Notice("This file is locked as read-only");
+      }
+      this.readonlyApplied.set(leaf, filePath);
+    };
+    this.registerEvent(this.app.workspace.on("layout-change", enforceReadonlyGuard));
     this.registerEvent(
       this.app.vault.on("rename", async (file, oldPath) => {
         const normalizedOld = normalizePath(oldPath);
@@ -372,24 +333,54 @@ const applyViewMode = async (
   }
 };
 
+const resolveLeafMode = (
+  app: App,
+  settings: CurrentViewSettings,
+  view: MarkdownView,
+  recentlyCreatedFiles: Set<string>,
+  openedFiles: Set<string>
+): LeafModeResult => {
+  if (
+    settings.ignoreAlreadyOpen &&
+    view.file !== null &&
+    alreadyOpen(view.file, openedFiles)
+  ) {
+    return { action: "skip", resetOpenedFiles: true };
+  }
+
+  if (view.file && recentlyCreatedFiles.has(view.file.path) && view.file.stat.size === 0) {
+    return { action: "apply", mode: "live", source: null, resetOpenedFiles: !!settings.ignoreAlreadyOpen };
+  }
+
+  const { mode: resolvedMode, source } = resolveForView(app, settings, view.file);
+  if (resolvedMode) {
+    return {
+      action: "apply",
+      mode: resolvedMode,
+      source,
+      resetOpenedFiles: source === "frontmatter" && !!settings.ignoreAlreadyOpen,
+    };
+  }
+
+  if (settings.ignoreForceViewAll) {
+    return { action: "skip", resetOpenedFiles: false };
+  }
+
+  const mode = settings.defaultMode !== "obsidian-default"
+    ? settings.defaultMode
+    : getObsidianDefaultAsViewMode(app);
+
+  return { action: "apply", mode, source: null, resetOpenedFiles: true };
+};
+
 const resetViewsToDefault = (plugin: CurrentViewSettingsPlugin) => {
+  const defaultMode = getObsidianDefaultAsViewMode(plugin.app);
   const leaves = plugin.app.workspace.getLeavesOfType("markdown");
   leaves.forEach((leaf) => {
     const view = leaf.view instanceof MarkdownView ? (leaf.view as MarkdownView) : null;
     if (!view) return;
-    const state = leaf.getViewState();
+    const state = leaf.getViewState() as ViewState & { state: MarkdownViewState };
     if (!state.state) return;
-    // @ts-ignore
-    const defaultViewMode = plugin.app.vault.getConfig("defaultViewMode") || "source";
-    // @ts-ignore
-    const livePreviewConfig = plugin.app.vault.getConfig("livePreview");
-    const defaultEditingModeIsLivePreview = livePreviewConfig === undefined ? true : livePreviewConfig;
-    state.state.mode = defaultViewMode;
-    state.state.source = defaultEditingModeIsLivePreview ? false : true;
-    try {
-      leaf.setViewState(state);
-    } catch {
-      // Leaf may have been closed during unload
-    }
+    applyViewMode(state, defaultMode, leaf);
   });
 };
