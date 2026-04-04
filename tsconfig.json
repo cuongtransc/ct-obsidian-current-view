@@ -20,11 +20,9 @@
     ]
   },
   "include": [
-    "src/**/*.ts",
-    "__tests__/**/*.ts"
+    "src/**/*.ts"
   ],
   "exclude": [
-    "**/__tests__/**",
-    "**/__mocks__/**"
+    "test/**"
   ]
 }

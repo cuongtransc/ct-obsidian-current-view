@@ -2,8 +2,6 @@ import {
   WorkspaceLeaf,
   Plugin,
   MarkdownView,
-  App,
-  TAbstractFile,
   TFile,
   TFolder,
   debounce,
@@ -11,8 +9,6 @@ import {
   Menu,
   Notice,
 } from "obsidian";
-import { viewModeToState, getObsidianDefaultAsViewMode } from "./lib/view-mode";
-import type { ModeSource } from "./lib/view-mode";
 import {
   CurrentViewSettings,
   DEFAULT_SETTINGS,
@@ -20,11 +16,13 @@ import {
   migrateFileLocks,
   migrateEncodedModes,
   migrateFrontmatterKey,
+  normalizePath,
 } from "./config/settings";
-import { resolveForView, isPathReadonly, isTreeReadonly, isEscapingReadonlyFolder } from "./lib/rules";
+import { resolveForView } from "./lib/rules";
+import { applyViewMode, resolveLeafMode, resetOpenedNotes, resetViewsToDefault } from "./lib/leaf-handler";
+import { installReadonlyGuards, uninstallReadonlyGuards } from "./lib/readonly-guard";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
-import { normalizePath } from "./config/settings";
 import { CurrentViewSettingsTab } from "./ui/settings-tab";
 import { handleTabDedup } from "./lib/tab-dedup";
 
@@ -33,19 +31,10 @@ type MarkdownViewState = {
   source: boolean;
 };
 
-type LeafModeResult =
-  | { action: "apply"; mode: string; source: ModeSource | null; resetOpenedFiles: boolean }
-  | { action: "skip"; resetOpenedFiles: boolean };
-
 export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
   openedFiles: Set<string>;
   recentlyCreatedFiles: Set<string>;
-  private _originalTrash!: (file: TAbstractFile, system: boolean) => Promise<void>;
-  private _originalDelete!: (file: TAbstractFile, force?: boolean) => Promise<void>;
-  private _originalPromptForDeletion: ((file: TAbstractFile) => Promise<void>) | null = null;
-  private _originalTrashFile: ((file: TAbstractFile) => Promise<void>) | null = null;
-  private _originalRenameFile: ((file: TAbstractFile, newPath: string) => Promise<void>) | null = null;
   private readonlyApplied = new WeakMap<WorkspaceLeaf, string>();
 
   async onload() {
@@ -68,6 +57,39 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       })
     );
 
+    this.registerActiveLeafHandler();
+    this.registerContextMenus();
+    this.registerDecorationRefresh();
+    this.registerReadonlyGuard();
+    this.registerRenameTracking();
+
+    installReadonlyGuards(this);
+    initNotebookNavigatorIntegration(this);
+  }
+
+  async loadSettings() {
+    const raw = await this.loadData();
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, raw);
+    if (raw && "preventReadonlyDeletion" in raw) {
+      this.settings.preventReadonlyModification = raw.preventReadonlyDeletion;
+      delete (this.settings as any).preventReadonlyDeletion;
+      await this.saveSettings();
+    }
+  }
+
+  async saveSettings() {
+    await this.saveData(this.settings);
+  }
+
+  async onunload() {
+    uninstallReadonlyGuards(this);
+    clearDecorations();
+    destroyNotebookNavigatorIntegration();
+    resetViewsToDefault(this);
+    this.openedFiles = new Set();
+  }
+
+  private registerActiveLeafHandler() {
     const handleActiveLeafChange = async (leaf: WorkspaceLeaf) => {
       const view = leaf.view instanceof MarkdownView ? leaf.view : null;
 
@@ -130,7 +152,9 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         }
       )
     );
+  }
 
+  private registerContextMenus() {
     this.registerEvent(
       this.app.workspace.on("file-menu" as any, (menu: Menu, file: TFile | TFolder) => {
         const target: LockTarget = file instanceof TFolder ? "folder" : "file";
@@ -143,13 +167,18 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         addLockMenuItems(menu, folder.path, "folder", this);
       })
     );
+  }
 
+  private registerDecorationRefresh() {
     const refreshDecorations = () => {
       decorateFileExplorer(this);
       decorateNotebookNavigator(this);
     };
     this.registerEvent(this.app.workspace.on("layout-change", refreshDecorations));
+    refreshDecorations();
+  }
 
+  private registerReadonlyGuard() {
     const enforceReadonlyGuard = () => {
       const leaf = this.app.workspace.activeLeaf;
       if (!leaf) return;
@@ -176,6 +205,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       new Notice("This file is locked as read-only");
     };
     this.registerEvent(this.app.workspace.on("layout-change", enforceReadonlyGuard));
+  }
+
+  private registerRenameTracking() {
+    const refreshDecorations = () => {
+      decorateFileExplorer(this);
+      decorateNotebookNavigator(this);
+    };
+
     this.registerEvent(
       this.app.vault.on("rename", async (file, oldPath) => {
         const normalizedOld = normalizePath(oldPath);
@@ -201,187 +238,5 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         }
       })
     );
-
-    refreshDecorations();
-
-    // Guard: prevent deletion of readonly-locked files/folders
-    // Patch at multiple levels to cover all deletion code paths:
-    // 1. FileManager.promptForDeletion — UI-initiated delete (shows confirmation dialog)
-    // 2. FileManager.trashFile — silent trash (available since Obsidian 1.6.6)
-    // 3. Vault.trash / Vault.delete — low-level API calls
-    const readonlyDeleteGuard = (file: TAbstractFile): boolean => {
-      if (!this.settings.preventReadonlyModification) return false;
-      if (!isTreeReadonly(this.app, this.settings, file)) return false;
-      const msg = file instanceof TFolder && !isPathReadonly(this.app, this.settings, file.path)
-        ? "Cannot delete: folder contains read-only locked items"
-        : "Cannot delete: item is read-only locked";
-      new Notice(msg);
-      return true;
-    };
-
-    // @ts-ignore — promptForDeletion is an internal Obsidian API (since 0.15.0)
-    const fm = this.app.fileManager;
-    if (typeof fm.promptForDeletion === "function") {
-      this._originalPromptForDeletion = fm.promptForDeletion.bind(fm);
-      const origPrompt = this._originalPromptForDeletion!;
-      fm.promptForDeletion = async (file: TAbstractFile) => {
-        if (readonlyDeleteGuard(file)) return;
-        return origPrompt(file);
-      };
-    }
-
-    if (typeof fm.trashFile === "function") {
-      this._originalTrashFile = fm.trashFile.bind(fm);
-      const origTrashFile = this._originalTrashFile!;
-      fm.trashFile = async (file: TAbstractFile) => {
-        if (readonlyDeleteGuard(file)) return;
-        return origTrashFile(file);
-      };
-    }
-
-    this._originalTrash = this.app.vault.trash.bind(this.app.vault);
-    this._originalDelete = this.app.vault.delete.bind(this.app.vault);
-    const originalTrash = this._originalTrash;
-    const originalDelete = this._originalDelete;
-
-    this.app.vault.trash = async (file: TAbstractFile, system: boolean) => {
-      if (readonlyDeleteGuard(file)) return;
-      return originalTrash(file, system);
-    };
-
-    this.app.vault.delete = async (file: TAbstractFile, force?: boolean) => {
-      if (readonlyDeleteGuard(file)) return;
-      return originalDelete(file, force);
-    };
-
-    // Guard: prevent moving files/folders out of readonly-locked folders
-    // Patch FileManager.renameFile — handles drag-and-drop and rename dialog moves
-    if (typeof fm.renameFile === "function") {
-      this._originalRenameFile = fm.renameFile.bind(fm);
-      const origRenameFile = this._originalRenameFile!;
-      fm.renameFile = async (file: TAbstractFile, newPath: string) => {
-        if (
-          this.settings.preventReadonlyModification &&
-          isEscapingReadonlyFolder(this.settings, file.path, newPath)
-        ) {
-          new Notice("Cannot move: item is inside a read-only folder");
-          return;
-        }
-        return origRenameFile(file, newPath);
-      };
-    }
-
-    // Initialize Notebook Navigator integration (if installed)
-    initNotebookNavigatorIntegration(this);
-  }
-
-  async loadSettings() {
-    const raw = await this.loadData();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, raw);
-    // Migrate preventReadonlyDeletion → preventReadonlyModification
-    if (raw && "preventReadonlyDeletion" in raw) {
-      this.settings.preventReadonlyModification = raw.preventReadonlyDeletion;
-      delete (this.settings as any).preventReadonlyDeletion;
-      await this.saveSettings();
-    }
-  }
-
-  async saveSettings() {
-    await this.saveData(this.settings);
-  }
-
-  async onunload() {
-    // @ts-ignore — restore internal FileManager methods
-    const fm: any = this.app.fileManager;
-    if (this._originalPromptForDeletion) fm.promptForDeletion = this._originalPromptForDeletion;
-    if (this._originalTrashFile) fm.trashFile = this._originalTrashFile;
-    if (this._originalRenameFile) fm.renameFile = this._originalRenameFile;
-    this.app.vault.trash = this._originalTrash;
-    this.app.vault.delete = this._originalDelete;
-    clearDecorations();
-    destroyNotebookNavigatorIntegration();
-    resetViewsToDefault(this);
-    this.openedFiles = new Set();
   }
 }
-
-function alreadyOpen(currFile: TFile, openedFiles: Set<string>): boolean {
-  return currFile != null && openedFiles.has(currFile.basename);
-}
-
-function resetOpenedNotes(app: App): Set<string> {
-  const openedFiles = new Set<string>();
-  app.workspace.iterateAllLeaves((leaf) => {
-    if (leaf.view instanceof MarkdownView && leaf.view.file?.basename !== undefined) {
-      openedFiles.add(leaf.view.file.basename);
-    }
-  });
-  return openedFiles;
-}
-
-const applyViewMode = async (
-  viewState: ViewState & { state: MarkdownViewState },
-  value: string,
-  leaf: WorkspaceLeaf
-) => {
-  const mapped = viewModeToState(value as any);
-  viewState.state.mode = mapped.mode;
-  viewState.state.source = mapped.source;
-  try {
-    await leaf.setViewState(viewState);
-  } catch {
-    // Leaf may have been closed during async operation
-  }
-};
-
-const resolveLeafMode = (
-  app: App,
-  settings: CurrentViewSettings,
-  view: MarkdownView,
-  recentlyCreatedFiles: Set<string>,
-  openedFiles: Set<string>
-): LeafModeResult => {
-  if (
-    settings.ignoreAlreadyOpen &&
-    view.file !== null &&
-    alreadyOpen(view.file, openedFiles)
-  ) {
-    return { action: "skip", resetOpenedFiles: true };
-  }
-
-  if (view.file && recentlyCreatedFiles.has(view.file.path) && view.file.stat.size === 0) {
-    return { action: "apply", mode: "live", source: null, resetOpenedFiles: !!settings.ignoreAlreadyOpen };
-  }
-
-  const { mode: resolvedMode, source } = resolveForView(app, settings, view.file);
-  if (resolvedMode) {
-    return {
-      action: "apply",
-      mode: resolvedMode,
-      source,
-      resetOpenedFiles: source === "frontmatter" && !!settings.ignoreAlreadyOpen,
-    };
-  }
-
-  if (settings.ignoreForceViewAll) {
-    return { action: "skip", resetOpenedFiles: false };
-  }
-
-  const mode = settings.defaultMode !== "obsidian-default"
-    ? settings.defaultMode
-    : getObsidianDefaultAsViewMode(app);
-
-  return { action: "apply", mode, source: null, resetOpenedFiles: true };
-};
-
-const resetViewsToDefault = (plugin: CurrentViewSettingsPlugin) => {
-  const defaultMode = getObsidianDefaultAsViewMode(plugin.app);
-  const leaves = plugin.app.workspace.getLeavesOfType("markdown");
-  leaves.forEach((leaf) => {
-    const view = leaf.view instanceof MarkdownView ? (leaf.view as MarkdownView) : null;
-    if (!view) return;
-    const state = leaf.getViewState() as ViewState & { state: MarkdownViewState };
-    if (!state.state) return;
-    applyViewMode(state, defaultMode, leaf);
-  });
-};

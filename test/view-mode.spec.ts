@@ -1,7 +1,7 @@
 import { resolveViewModeDecision, normalizeFrontmatterMode, viewModeToState } from "../src/lib/view-mode";
 import { normalizePath, isPathWithin, DEFAULT_SETTINGS, migrateFrontmatterKey } from "../src/config/settings";
 import type { DefaultMode } from "../src/config/settings";
-import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder, isEscapingReadonlyFolder } from "../src/lib/rules";
+import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder, isEscapingReadonlyFolder, resolveFolderLockState, resolveLockModeForPath } from "../src/lib/rules";
 import { App, TFile, TFolder } from "obsidian";
 
 const key = "current_view";
@@ -394,5 +394,147 @@ describe("migrateFrontmatterKey", () => {
     await migrateFrontmatterKey(settings, save);
     expect(settings.customFrontmatterKey).toBe("current_view");
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveFolderLockState", () => {
+  const makeSettings = (overrides = {}) => ({
+    ...DEFAULT_SETTINGS,
+    folderRules: [],
+    filePatterns: [],
+    ...overrides,
+  });
+
+  test("returns none when no folder rules exist", () => {
+    const settings = makeSettings();
+    expect(resolveFolderLockState(settings, "projects")).toEqual({ kind: "none" });
+  });
+
+  test("returns explicit when folder has its own rule", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(resolveFolderLockState(settings, "archive")).toEqual({
+      kind: "explicit",
+      mode: "readonly",
+    });
+  });
+
+  test("returns inherited when parent folder has a rule", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(resolveFolderLockState(settings, "archive/subfolder")).toEqual({
+      kind: "inherited",
+      mode: "readonly",
+    });
+  });
+
+  test("returns unlocked-from-parent when folder has default mode overriding parent", () => {
+    const settings = makeSettings({
+      folderRules: [
+        { path: "archive", mode: "readonly" },
+        { path: "archive/editable", mode: "default" },
+      ],
+    });
+    expect(resolveFolderLockState(settings, "archive/editable")).toEqual({
+      kind: "unlocked-from-parent",
+    });
+  });
+
+  test("default mode without parent returns none", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "orphan", mode: "default" }],
+    });
+    // "default" is not a valid ViewMode, so parseMode returns null → none
+    expect(resolveFolderLockState(settings, "orphan")).toEqual({ kind: "none" });
+  });
+
+  test("child of unlocked folder inherits nothing (no lock)", () => {
+    const settings = makeSettings({
+      folderRules: [
+        { path: "archive", mode: "readonly" },
+        { path: "archive/editable", mode: "default" },
+      ],
+    });
+    // Deepest parent is archive/editable (mode "default"), parseMode returns null → none
+    expect(resolveFolderLockState(settings, "archive/editable/deep")).toEqual({
+      kind: "none",
+    });
+  });
+
+  test("files inside unlocked folder resolve to no mode", () => {
+    const result = resolveViewModeDecision({
+      matchedRuleModes: ["readonly", "default"],
+      frontmatterValue: null,
+    });
+    expect(result).toEqual({ mode: null, source: null });
+  });
+
+  test("deepest parent rule wins for inherited state", () => {
+    const settings = makeSettings({
+      folderRules: [
+        { path: "root", mode: "reading" },
+        { path: "root/sub", mode: "readonly" },
+      ],
+    });
+    expect(resolveFolderLockState(settings, "root/sub/child")).toEqual({
+      kind: "inherited",
+      mode: "readonly",
+    });
+  });
+});
+
+describe("resolveLockModeForPath with default mode", () => {
+  const makeSettings = (overrides = {}) => ({
+    ...DEFAULT_SETTINGS,
+    folderRules: [],
+    filePatterns: [],
+    ...overrides,
+  });
+
+  test("returns null for files inside a folder with default mode", () => {
+    const app = new App();
+    const settings = makeSettings({
+      folderRules: [
+        { path: "archive", mode: "readonly" },
+        { path: "archive/editable", mode: "default" },
+      ],
+    });
+    expect(resolveLockModeForPath(app, settings, "archive/editable/note.md")).toBeNull();
+  });
+
+  test("returns null for the unlocked folder itself", () => {
+    const app = new App();
+    const settings = makeSettings({
+      folderRules: [
+        { path: "archive", mode: "readonly" },
+        { path: "archive/editable", mode: "default" },
+      ],
+    });
+    expect(resolveLockModeForPath(app, settings, "archive/editable")).toBeNull();
+  });
+
+  test("returns readonly for files still inside the locked parent", () => {
+    const app = new App();
+    const settings = makeSettings({
+      folderRules: [
+        { path: "archive", mode: "readonly" },
+        { path: "archive/editable", mode: "default" },
+      ],
+    });
+    expect(resolveLockModeForPath(app, settings, "archive/other/note.md")).toBe("readonly");
+  });
+
+  test("isPathReadonly returns false for files inside unlocked subfolder", () => {
+    const app = new App();
+    const settings = makeSettings({
+      folderRules: [
+        { path: "archive", mode: "readonly" },
+        { path: "archive/editable", mode: "default" },
+      ],
+    });
+    expect(isPathReadonly(app, settings, "archive/editable/note.md")).toBe(false);
+    expect(isPathReadonly(app, settings, "archive/locked.md")).toBe(true);
   });
 });

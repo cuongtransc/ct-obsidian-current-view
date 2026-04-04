@@ -10,6 +10,12 @@ export type FileLockState =
   | { kind: "inherited"; mode: ViewMode }
   | { kind: "overriding-readonly"; mode: ViewMode };
 
+export type FolderLockState =
+  | { kind: "none" }
+  | { kind: "explicit"; mode: ViewMode }
+  | { kind: "inherited"; mode: ViewMode }
+  | { kind: "unlocked-from-parent" };
+
 const parseMode = (mode: string): ViewMode | null =>
   (VALID_MODES as string[]).includes(mode) ? (mode as ViewMode) : null;
 
@@ -48,6 +54,45 @@ export const resolveFileLockState = (
 
   if (folderRule) {
     const mode = parseMode(folderRule.mode);
+    if (!mode) return { kind: "none" };
+    return { kind: "inherited", mode };
+  }
+
+  return { kind: "none" };
+};
+
+export const resolveFolderLockState = (
+  settings: CurrentViewSettings,
+  path: string
+): FolderLockState => {
+  const normalizedPath = normalizePath(path);
+
+  const ownRule = settings.folderRules.find(
+    (r) => r.path && r.mode && normalizePath(r.path) === normalizedPath
+  );
+
+  const parentRule = settings.folderRules
+    .filter(
+      (r) =>
+        r.path &&
+        r.mode &&
+        normalizePath(r.path) !== normalizedPath &&
+        isPathWithin(normalizedPath, normalizePath(r.path))
+    )
+    .sort((a, b) => a.path.length - b.path.length)
+    .pop() ?? null;
+
+  if (ownRule) {
+    if (ownRule.mode === "default" && parentRule) {
+      return { kind: "unlocked-from-parent" };
+    }
+    const mode = parseMode(ownRule.mode);
+    if (!mode) return { kind: "none" };
+    return { kind: "explicit", mode };
+  }
+
+  if (parentRule) {
+    const mode = parseMode(parentRule.mode);
     if (!mode) return { kind: "none" };
     return { kind: "inherited", mode };
   }
@@ -113,7 +158,7 @@ export const resolveLockModeForPath = (
   if (fileRule) return fileRule.mode;
 
   const folderRule = findDeepestFolderRule(settings, normalizedPath);
-  if (folderRule) return folderRule.mode;
+  if (folderRule) return folderRule.mode === "default" ? null : folderRule.mode;
 
   const file = app.vault.getAbstractFileByPath(path);
   if (file instanceof TFile) {

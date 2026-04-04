@@ -1,9 +1,10 @@
-import { Menu, Notice, TFolder, TFile, MarkdownView, setIcon } from "obsidian";
+import { Menu, Notice, MarkdownView } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import type { ViewMode } from "../lib/view-mode";
-import { viewModeToState, modeIcon, VALID_MODES } from "../lib/view-mode";
+import { viewModeToState, VALID_MODES } from "../lib/view-mode";
 import { normalizePath } from "../config/settings";
-import { resolveLockModeForPath, resolveFileLockState } from "../lib/rules";
+import { resolveLockModeForPath, resolveFileLockState, resolveFolderLockState } from "../lib/rules";
+import { renderLockBadge } from "./lock-badge";
 
 export type LockTarget = "file" | "folder";
 
@@ -27,7 +28,7 @@ export const addLockMenuItems = (
 ) => {
   const state = target === "file"
     ? resolveFileLockState(plugin.settings, path)
-    : { kind: "none" as const };
+    : resolveFolderLockState(plugin.settings, path);
   const existing = resolveLockModeForPath(plugin.app, plugin.settings, path);
 
   const addLockOptions = (hiddenModes: ViewMode[] = []) => {
@@ -62,14 +63,14 @@ export const addLockMenuItems = (
   switch (state.kind) {
     case "none":
       addLockOptions();
-      if (target === "folder" && existing) {
-        addUnlockOption("Unlock", "unlock");
-      }
       break;
     case "inherited":
-      if (state.mode === "readonly") {
+      if (state.mode === "readonly" && target === "file") {
         addLockOptions(["live"]);
         addUnlockOption("Unlock for Editing", "unlock");
+      } else if (target === "folder") {
+        addLockOptions();
+        addUnlockOption("Unlock", "unlock");
       } else {
         addLockOptions();
       }
@@ -81,6 +82,10 @@ export const addLockMenuItems = (
     case "explicit":
       addLockOptions();
       addUnlockOption("Unlock", "unlock");
+      break;
+    case "unlocked-from-parent":
+      addLockOptions();
+      addUnlockOption("Revert to Parent", "lock");
       break;
   }
 };
@@ -135,7 +140,21 @@ export const removeLock = async (
         break;
     }
   } else {
-    removeFolderRule(plugin, normalizedPath);
+    const folderState = resolveFolderLockState(plugin.settings, path);
+    switch (folderState.kind) {
+      case "inherited":
+        removeFolderRule(plugin, normalizedPath);
+        plugin.settings.folderRules.push({ path: normalizedPath, mode: "default" });
+        noticeMsg = "Folder unlocked from parent rule";
+        break;
+      case "unlocked-from-parent":
+        removeFolderRule(plugin, normalizedPath);
+        noticeMsg = "Reverted to parent folder rule";
+        break;
+      default:
+        removeFolderRule(plugin, normalizedPath);
+        break;
+    }
   }
   await plugin.saveSettings();
   decorateFileExplorer(plugin);
@@ -163,19 +182,10 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
           return;
         }
 
-        if (mode) {
-          const badge: HTMLElement = existing || document.createElement("span");
-          badge.className = "current-view-lock";
-          const state = resolveFileLockState(plugin.settings, path);
-          if (state.kind === "overriding-readonly") {
-            badge.setAttribute("aria-label", "Unlocked for editing");
-            badge.innerHTML = "";
-            setIcon(badge, "unlock");
-          } else {
-            badge.setAttribute("aria-label", `Locked ${mode}`);
-            badge.innerHTML = "";
-            setIcon(badge, modeIcon(mode as ViewMode));
-          }
+        const badge: HTMLElement = existing || document.createElement("span");
+        badge.className = "current-view-lock";
+
+        if (renderLockBadge(plugin.settings, badge, path, mode)) {
           if (!existing) {
             targetEl.appendChild(badge);
           }
@@ -200,7 +210,6 @@ const getTitleElement = (item: any): HTMLElement | null => {
     || selfEl.querySelector(".nav-folder-title")
     || null;
 };
-
 
 const switchActiveLeafToLive = (plugin: CurrentViewSettingsPlugin, normalizedPath: string) => {
   const leaves = plugin.app.workspace.getLeavesOfType("markdown");

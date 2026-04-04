@@ -9,11 +9,16 @@ sources = ["package.json"]
 outputs = ["node_modules/.package-lock.json"]
 run = "npm install"
 
+[tasks.test]
+description = "Run tests"
+depends = ["install"]
+run = "npm run test"
+
 [tasks.build]
 description = "Production build"
 depends = ["install"]
-sources = ["app/**/*.tsx", "app/**/*.ts", "components/**/*.tsx", "lib/**/*.ts", "next.config.js", "tsconfig.json"]
-outputs = [".next/BUILD_ID"]
+sources = ["src/**/*.ts", "scripts/esbuild.config.mjs", "tsconfig.json"]
+outputs = ["main.js"]
 run = "npm run build"
 
 # [tasks.dev]
@@ -34,3 +39,12 @@ run = "npm run build"
 # [tasks.clean]
 # description = "Remove build artifacts"
 # run = "rm -rf .next out node_modules"
+
+[tasks.deploy]
+description = "Deploy plugin"
+run = """
+cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
+cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
+cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
+cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
+"""
