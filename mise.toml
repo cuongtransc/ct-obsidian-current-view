@@ -18,7 +18,7 @@ run = "npm run test"
 description = "Production build"
 depends = ["install"]
 sources = ["src/**/*.ts", "scripts/esbuild.config.mjs", "tsconfig.json"]
-outputs = ["main.js"]
+outputs = ["dist/main.js"]
 run = "npm run build"
 
 # [tasks.dev]
@@ -41,10 +41,20 @@ run = "npm run build"
 # run = "rm -rf .next out node_modules"
 
 [tasks.deploy]
-description = "Deploy plugin"
+description = "Copy the built plugin (main.js, manifest.json, styles.css from dist/) into local Obsidian plugin folders. Runs build first; idempotent (overwrites), and fails loud if a target vault is missing."
+depends = ["build"]
 run = """
-cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
-cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
-cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
-cp dist/* ~/Notes/my-vault/.obsidian/plugins/ct-current-view
+set -eu
+plugin=".obsidian/plugins/ct-current-view"
+for vault in \
+  "$HOME/Notes/my-vault" \
+  "$HOME/Notes/my-vault" \
+  "$HOME/Notes/my-vault" \
+  "$HOME/Notes/my-vault"; do
+  [ -d "$vault" ] || { echo "deploy: vault not found: $vault" >&2; exit 1; }
+  dir="$vault/$plugin"
+  mkdir -p "$dir"
+  cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
+  echo "deployed -> $dir"
+done
 """
