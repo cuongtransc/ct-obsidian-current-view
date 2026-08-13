@@ -1,7 +1,8 @@
 import { App, WorkspaceLeaf, MarkdownView, ViewState } from "obsidian";
 import { viewModeToState, getObsidianDefaultAsViewMode } from "./view-mode";
-import type { ModeSource } from "./view-mode";
+import type { ModeSource, ViewMode } from "./view-mode";
 import type { CurrentViewSettings } from "../config/settings";
+import { normalizePath } from "../config/settings";
 import { resolveForView } from "./rules";
 
 type MarkdownViewState = {
@@ -66,6 +67,34 @@ export const resolveLeafMode = (
     : getObsidianDefaultAsViewMode(app);
 
   return { action: "apply", mode, source: null, resetOpenedFiles: true };
+};
+
+/**
+ * Switch every open markdown leaf showing `path` to `mode`. Awaitable so callers
+ * can refresh UI only after the view state (and any header rebuild) has settled.
+ */
+export const switchLeavesToMode = async (
+  app: App,
+  path: string,
+  mode: ViewMode
+): Promise<void> => {
+  const normalized = normalizePath(path);
+  const mapped = viewModeToState(mode);
+  const leaves = app.workspace.getLeavesOfType("markdown");
+  for (const leaf of leaves) {
+    const view = leaf.view instanceof MarkdownView ? leaf.view : null;
+    if (!view?.file) continue;
+    if (normalizePath(view.file.path) !== normalized) continue;
+    const state = leaf.getViewState() as ViewState & { state?: MarkdownViewState };
+    if (!state.state) continue;
+    state.state.mode = mapped.mode;
+    state.state.source = mapped.source;
+    try {
+      await leaf.setViewState(state);
+    } catch {
+      // Leaf may have been closed
+    }
+  }
 };
 
 export const resetOpenedNotes = (app: App): Set<string> => {

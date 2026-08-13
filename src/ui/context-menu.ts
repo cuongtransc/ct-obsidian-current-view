@@ -1,7 +1,8 @@
-import { Menu, Notice, MarkdownView } from "obsidian";
+import { Menu, Notice } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import type { ViewMode } from "../lib/view-mode";
-import { viewModeToState, VALID_MODES } from "../lib/view-mode";
+import { VALID_MODES } from "../lib/view-mode";
+import { switchLeavesToMode } from "../lib/leaf-handler";
 import { normalizePath } from "../config/settings";
 import { resolveLockModeForPath, resolveFileLockState, resolveFolderLockState } from "../lib/rules";
 import { renderLockBadge } from "./lock-badge";
@@ -119,6 +120,9 @@ export const removeLock = async (
 ) => {
   const normalizedPath = normalizePath(path);
   let noticeMsg = `${target === "file" ? "File" : "Folder"} unlocked`;
+  // Mode the open note(s) should land in after the settings change, or null to
+  // leave the current view mode untouched. Applied uniformly below.
+  let leafMode: ViewMode | null = null;
 
   if (target === "file") {
     const state = resolveFileLockState(plugin.settings, path);
@@ -126,15 +130,17 @@ export const removeLock = async (
       case "overriding-readonly":
         removeFilePattern(plugin, normalizedPath);
         noticeMsg = "Reverted to folder rule";
+        leafMode = "readonly";
         break;
       case "explicit":
         removeFilePattern(plugin, normalizedPath);
+        if (state.mode === "readonly") leafMode = "live";
         break;
       case "inherited":
         if (state.mode === "readonly") {
           plugin.settings.filePatterns.push({ pattern: normalizedPath, mode: "live" });
           noticeMsg = "Unlocked for editing";
-          switchActiveLeafToLive(plugin, normalizedPath);
+          leafMode = "live";
         }
         break;
       default:
@@ -158,6 +164,7 @@ export const removeLock = async (
     }
   }
   await plugin.saveSettings();
+  if (leafMode) await switchLeavesToMode(plugin.app, normalizedPath, leafMode);
   plugin.refreshAllDecorations();
   if (!opts.silent && plugin.settings.showLockNotifications) {
     new Notice(noticeMsg);
@@ -210,26 +217,6 @@ const getTitleElement = (item: any): HTMLElement | null => {
     || selfEl.querySelector(".nav-file-title")
     || selfEl.querySelector(".nav-folder-title")
     || null;
-};
-
-const switchActiveLeafToLive = (plugin: CurrentViewSettingsPlugin, normalizedPath: string) => {
-  const leaves = plugin.app.workspace.getLeavesOfType("markdown");
-  const mapped = viewModeToState("live");
-  for (const leaf of leaves) {
-    const view = leaf.view instanceof MarkdownView ? leaf.view : null;
-    if (!view?.file) continue;
-    if (normalizePath(view.file.path) !== normalizedPath) continue;
-    const state = leaf.getViewState();
-    if (state.state) {
-      state.state.mode = mapped.mode;
-      state.state.source = mapped.source;
-    }
-    try {
-      leaf.setViewState(state);
-    } catch {
-      // Leaf may have been closed
-    }
-  }
 };
 
 export const clearDecorations = () => {
