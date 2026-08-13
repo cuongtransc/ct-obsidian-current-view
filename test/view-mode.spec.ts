@@ -3,7 +3,7 @@ import { resolveLeafMode } from "../src/lib/leaf-handler";
 import { migrateEncodedModes, migrateFileLocks } from "../src/config/settings";
 import { normalizePath, isPathWithin, DEFAULT_SETTINGS, migrateFrontmatterKey } from "../src/config/settings";
 import type { DefaultMode } from "../src/config/settings";
-import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder, isEscapingReadonlyFolder, resolveFolderLockState, resolveLockModeForPath, resolveFileLockState, collectMatchedRules, findMatchingFolderRules, resolveForView } from "../src/lib/rules";
+import { isPathReadonly, isTreeReadonly, isFileOverridingReadonlyFolder, isEscapingReadonlyFolder, resolveFolderLockState, resolveLockModeForPath, resolveFileLockState, resolveHeaderAction, collectMatchedRules, findMatchingFolderRules, resolveForView } from "../src/lib/rules";
 import { App, TFile, TFolder, MarkdownView } from "obsidian";
 
 const key = "current_view";
@@ -661,6 +661,70 @@ describe("resolveFileLockState", () => {
     });
     // deepest folder rule is "default", parseMode returns null → none
     expect(resolveFileLockState(settings, "archive/editable/note.md")).toEqual({ kind: "none" });
+  });
+});
+
+describe("resolveHeaderAction", () => {
+  const makeSettings = (overrides = {}) => ({
+    ...DEFAULT_SETTINGS,
+    folderRules: [],
+    filePatterns: [],
+    ...overrides,
+  });
+
+  test("hidden when file is not locked", () => {
+    const settings = makeSettings();
+    expect(resolveHeaderAction(settings, "notes/free.md")).toEqual({ kind: "hidden" });
+  });
+
+  test("hidden when file is locked to a non-readonly mode (still editable)", () => {
+    const settings = makeSettings({
+      filePatterns: [{ pattern: "notes/todo.md", mode: "reading" }],
+    });
+    expect(resolveHeaderAction(settings, "notes/todo.md")).toEqual({ kind: "hidden" });
+  });
+
+  test("unlock (explicit) when file is explicitly readonly", () => {
+    const settings = makeSettings({
+      filePatterns: [{ pattern: "notes/spec.md", mode: "readonly" }],
+    });
+    expect(resolveHeaderAction(settings, "notes/spec.md")).toEqual({
+      kind: "unlock",
+      reason: "explicit-readonly",
+    });
+  });
+
+  test("unlock (inherited) when a folder rule locks the file readonly", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+    });
+    expect(resolveHeaderAction(settings, "archive/note.md")).toEqual({
+      kind: "unlock",
+      reason: "inherited-readonly",
+    });
+  });
+
+  test("revert when a file rule overrides a readonly folder (unlocked state)", () => {
+    const settings = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+      filePatterns: [{ pattern: "archive/editable.md", mode: "live" }],
+    });
+    expect(resolveHeaderAction(settings, "archive/editable.md")).toEqual({ kind: "revert" });
+  });
+
+  test("unlock ⟷ revert round-trips through removeLock semantics", () => {
+    // Note inside a readonly folder → offers unlock.
+    const locked = makeSettings({ folderRules: [{ path: "archive", mode: "readonly" }] });
+    expect(resolveHeaderAction(locked, "archive/note.md")).toEqual({
+      kind: "unlock",
+      reason: "inherited-readonly",
+    });
+    // After unlock, removeLock adds a `live` file pattern → offers revert.
+    const unlocked = makeSettings({
+      folderRules: [{ path: "archive", mode: "readonly" }],
+      filePatterns: [{ pattern: "archive/note.md", mode: "live" }],
+    });
+    expect(resolveHeaderAction(unlocked, "archive/note.md")).toEqual({ kind: "revert" });
   });
 });
 

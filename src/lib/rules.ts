@@ -61,6 +61,39 @@ export const resolveFileLockState = (
   return { kind: "none" };
 };
 
+export type HeaderActionDecision =
+  | { kind: "hidden" }
+  | { kind: "unlock"; reason: "explicit-readonly" | "inherited-readonly" }
+  | { kind: "revert" };
+
+/**
+ * Decides the note view header's lock toggle:
+ *  - `unlock`  — the note is read-only via a rule; offer to unlock it.
+ *  - `revert`  — a file rule is overriding a read-only folder (i.e. the note was
+ *                unlocked); offer to revert to the folder rule and re-lock.
+ *  - `hidden`  — nothing rule-based to toggle.
+ *
+ * Only rule-based read-only states are surfaced — the ones `removeLock` can undo.
+ * A note that is read-only purely via frontmatter is left alone (the user owns
+ * that value directly in the file).
+ */
+export const resolveHeaderAction = (
+  settings: CurrentViewSettings,
+  path: string
+): HeaderActionDecision => {
+  const state = resolveFileLockState(settings, path);
+  if (state.kind === "explicit" && state.mode === "readonly") {
+    return { kind: "unlock", reason: "explicit-readonly" };
+  }
+  if (state.kind === "inherited" && state.mode === "readonly") {
+    return { kind: "unlock", reason: "inherited-readonly" };
+  }
+  if (state.kind === "overriding-readonly") {
+    return { kind: "revert" };
+  }
+  return { kind: "hidden" };
+};
+
 export const resolveFolderLockState = (
   settings: CurrentViewSettings,
   path: string

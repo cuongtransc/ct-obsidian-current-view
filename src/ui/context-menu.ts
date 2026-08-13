@@ -105,7 +105,7 @@ export const setLock = async (
     plugin.settings.folderRules.push({ path: normalizedPath, mode });
   }
   await plugin.saveSettings();
-  decorateFileExplorer(plugin);
+  plugin.refreshAllDecorations();
   if (plugin.settings.showLockNotifications) {
     new Notice(`${target === "file" ? "File" : "Folder"} locked to ${mode}`);
   }
@@ -157,7 +157,7 @@ export const removeLock = async (
     }
   }
   await plugin.saveSettings();
-  decorateFileExplorer(plugin);
+  plugin.refreshAllDecorations();
   if (plugin.settings.showLockNotifications) {
     new Notice(noticeMsg);
   }

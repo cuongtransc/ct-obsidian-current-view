@@ -23,6 +23,7 @@ import { applyViewMode, resolveLeafMode, resetOpenedNotes, resetViewsToDefault }
 import { installReadonlyGuards, uninstallReadonlyGuards } from "./lib/readonly-guard";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
+import { refreshHeaderActions, clearHeaderActions } from "./ui/view-header-action";
 import { CurrentViewSettingsTab } from "./ui/settings-tab";
 import { handleTabDedup } from "./lib/tab-dedup";
 
@@ -84,9 +85,16 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   async onunload() {
     uninstallReadonlyGuards(this);
     clearDecorations();
+    clearHeaderActions();
     destroyNotebookNavigatorIntegration();
     resetViewsToDefault(this);
     this.openedFiles = new Set();
+  }
+
+  refreshAllDecorations() {
+    decorateFileExplorer(this);
+    decorateNotebookNavigator(this);
+    refreshHeaderActions(this);
   }
 
   private registerActiveLeafHandler() {
@@ -130,6 +138,8 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       if (result.resetOpenedFiles) {
         this.openedFiles = resetOpenedNotes(this.app);
       }
+
+      refreshHeaderActions(this);
     };
 
     const viewModeHandler = this.settings.debounceTimeout === 0
@@ -170,10 +180,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   }
 
   private registerDecorationRefresh() {
-    const refreshDecorations = () => {
-      decorateFileExplorer(this);
-      decorateNotebookNavigator(this);
-    };
+    const refreshDecorations = () => this.refreshAllDecorations();
     this.registerEvent(this.app.workspace.on("layout-change", refreshDecorations));
     refreshDecorations();
   }
@@ -208,10 +215,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   }
 
   private registerRenameTracking() {
-    const refreshDecorations = () => {
-      decorateFileExplorer(this);
-      decorateNotebookNavigator(this);
-    };
+    const refreshDecorations = () => this.refreshAllDecorations();
 
     this.registerEvent(
       this.app.vault.on("rename", async (file, oldPath) => {
