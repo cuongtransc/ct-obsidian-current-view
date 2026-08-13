@@ -1,6 +1,7 @@
 import { MarkdownView } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
-import { resolveHeaderAction, HeaderActionDecision } from "../lib/rules";
+import { resolveHeaderAction } from "../lib/rules";
+import type { HeaderActionDecision } from "../lib/rules";
 import { removeLock } from "./context-menu";
 
 const ACTION_CLASS = "current-view-unlock-action";
@@ -91,9 +92,9 @@ const syncView = (plugin: CurrentViewSettingsPlugin, view: MarkdownView) => {
     });
     el.addClass(ACTION_CLASS);
     el.dataset.cvAction = r.sig;
+    el.setAttribute("aria-label", r.tooltip);
     registry.set(view, el);
   }
-  el.setAttribute("aria-label", r.tooltip);
 };
 
 export const clearHeaderActions = () => {
