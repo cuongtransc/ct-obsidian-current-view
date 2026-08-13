@@ -90,7 +90,9 @@ const syncView = (plugin: CurrentViewSettingsPlugin, view: MarkdownView) => {
     el = view.addAction(r.icon, r.tooltip, async () => {
       const current = view.file?.path;
       if (!current) return;
-      await removeLock(plugin, "file", current);
+      // Silent: the icon flip + mode change is the feedback. A global Notice
+      // would render top-right, overlapping this very button.
+      await removeLock(plugin, "file", current, { silent: true });
       switchLeafMode(view.leaf, r.editTo);
       refreshHeaderActions(plugin);
     });

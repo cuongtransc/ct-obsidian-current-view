@@ -114,7 +114,8 @@ export const setLock = async (
 export const removeLock = async (
   plugin: CurrentViewSettingsPlugin,
   target: LockTarget,
-  path: string
+  path: string,
+  opts: { silent?: boolean } = {}
 ) => {
   const normalizedPath = normalizePath(path);
   let noticeMsg = `${target === "file" ? "File" : "Folder"} unlocked`;
@@ -158,7 +159,7 @@ export const removeLock = async (
   }
   await plugin.saveSettings();
   plugin.refreshAllDecorations();
-  if (plugin.settings.showLockNotifications) {
+  if (!opts.silent && plugin.settings.showLockNotifications) {
     new Notice(noticeMsg);
   }
 };
