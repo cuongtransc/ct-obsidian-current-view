@@ -46,15 +46,21 @@ depends = ["build"]
 run = """
 set -eu
 plugin=".obsidian/plugins/ct-current-view"
-for vault in \
-  "$HOME/Notes/my-vault" \
-  "$HOME/Notes/my-vault" \
-  "$HOME/Notes/my-vault" \
-  "$HOME/Notes/my-vault"; do
+
+# Target vaults — one path per line. Add/remove freely; blank lines and
+# '#' comments are ignored. $HOME expands (heredoc delimiter is unquoted).
+while IFS= read -r vault; do
+  case "$vault" in ''|'#'*) continue ;; esac
   [ -d "$vault" ] || { echo "deploy: vault not found: $vault" >&2; exit 1; }
   dir="$vault/$plugin"
   mkdir -p "$dir"
   cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
   echo "deployed -> $dir"
-done
+done <<EOF
+$HOME/Notes/my-vault
+$HOME/Notes/my-vault
+$HOME/Notes/my-vault
+$HOME/Notes/my-vault
+$HOME/Notes/my-vault
+EOF
 """
