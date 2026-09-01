@@ -41,7 +41,7 @@ run = "npm run build"
 # run = "rm -rf .next out node_modules"
 
 [tasks.deploy]
-description = "Copy the built plugin (main.js, manifest.json, styles.css from dist/) into local Obsidian plugin folders. Runs build first; idempotent (overwrites), and fails loud if a target vault is missing."
+description = "Copy the built plugin into local Obsidian plugin folders."
 depends = ["build"]
 run = """
 set -eu
@@ -57,6 +57,8 @@ while IFS= read -r vault; do
   cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
   echo "deployed -> $dir"
 done <<EOF
+$HOME/Notes/my-vault
+$HOME/Notes/my-vault
 $HOME/Notes/my-vault
 $HOME/Notes/my-vault
 $HOME/Notes/my-vault
