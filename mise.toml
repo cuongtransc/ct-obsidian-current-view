@@ -8,7 +8,6 @@ node = "22.22"
 
 [deps.npm]
 auto = true
-run = "npm install"
 
 [tasks.setup]
 description = "One command after cloning: git hooks, then next steps"
@@ -49,7 +48,7 @@ description = "Static type analysis only"
 run = "npx tsc -noEmit -skipLibCheck"
 
 [tasks.ci]
-description = "The gate: typecheck, unit tests. Read-only"
+description = "The gate before commit and merge. Read-only"
 depends = ["typecheck", "test"]
 run = "echo 'ci passed'"
 
