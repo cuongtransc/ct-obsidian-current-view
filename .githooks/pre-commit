@@ -1,0 +1,4 @@
+#!/bin/sh
+# Gate: runs `mise run ci` before every commit.
+for v in $(git rev-parse --local-env-vars); do unset "$v"; done
+exec mise run ci
