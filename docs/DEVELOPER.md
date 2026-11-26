@@ -11,7 +11,7 @@ npm run test:watch # Watch mode
 npm run coverage  # V8 coverage (text + lcov)
 ```
 
-Or via mise: `mise run setup` (git hooks), `mise run ci` (gate, also on pre-commit), `mise run test`, `mise run build`, `mise run deploy`.
+Or via mise: `mise run setup` (git hooks), `mise run ci` (gate, also on pre-commit), `mise run test`, `mise run build`, `mise run ext:install`.
 
 ## Testing
 
