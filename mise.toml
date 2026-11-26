@@ -1,80 +1,44 @@
 min_version = "2026.9.0"
 
 [settings]
-experimental = true    # [deps] is experimental
+experimental = true # [deps] is experimental
 
 [tools]
 node = "22.22"
 
 [deps.npm]
 auto = true
-
-[tasks.setup]
-description = "One command after cloning: git hooks, then next steps"
-run = """
-hooks_dir=$(git config --global --get core.hooksPath) || hooks_dir=
-case "$hooks_dir" in
-  "~") hooks_dir=$HOME ;;
-  "~/"*) hooks_dir="$HOME/${hooks_dir#"~/"}" ;;
-esac
-if [ -n "$hooks_dir" ] && [ -x "$hooks_dir/ct-hook-dispatch" ]; then
-  [ "$(git config --local --get core.hooksPath)" = ".githooks" ] && git config --local --unset core.hooksPath
-  echo 'git hooks: global dispatcher runs .githooks'
-else
-  git config core.hooksPath .githooks
-fi
-echo
-echo 'Setup complete. Next:'
-echo '  mise run dev     rebuild main.js on change'
-echo '  mise run ci      the gate, also runs on pre-commit'
-"""
-
-[tasks.test]
-description = "Run unit tests"
-run = "npm run test"
-
-[tasks.build]
-description = "Type-check and bundle into dist/"
-sources = ["src/**/*.ts", "scripts/esbuild.config.mjs", "tsconfig.json"]
-outputs = ["dist/main.js"]
-run = "npm run build"
+run = "npm ci"
 
 [tasks.dev]
-description = "Rebuild main.js on every source change"
-run = "npm run dev"
+description = "Rebuild main.js on change while developing in a vault"
+run = "node scripts/esbuild.config.mjs"
+
+[tasks.build]
+description = "Production bundle into dist/ for release or install"
+run = "npm run build"
+
+[tasks.test]
+description = "Run the vitest unit tests"
+run = "npm run test"
 
 [tasks.typecheck]
-description = "Static type analysis only"
+description = "Type-check the TypeScript sources"
 run = "npx tsc -noEmit -skipLibCheck"
 
+[tasks."ci:fast"]
+description = "Fast loop: typecheck and unit tests"
+run = ["mise run typecheck", "mise run test"]
+
 [tasks.ci]
-description = "The gate before commit and merge. Read-only"
-depends = ["typecheck", "test"]
-run = "echo 'ci passed'"
+description = "Change gate: typecheck, tests and production build"
+run = ["mise run typecheck", "mise run test", "mise run build"]
 
-[tasks.deploy]
-description = "Copy the built plugin into local Obsidian vaults"
-depends = ["build"]
-run = """
-set -eu
-plugin=".obsidian/plugins/ct-current-view"
+[tasks."ci:full"]
+description = "Full gate run by the pipeline (no slow suite here, same as ci)"
+run = ["mise run typecheck", "mise run test", "mise run build"]
 
-# Target vaults — one path per line. Add/remove freely; blank lines and
-# '#' comments are ignored. $HOME expands (heredoc delimiter is unquoted).
-while IFS= read -r vault; do
-  case "$vault" in ''|'#'*) continue ;; esac
-  [ -d "$vault" ] || { echo "deploy: vault not found: $vault" >&2; exit 1; }
-  dir="$vault/$plugin"
-  mkdir -p "$dir"
-  cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
-  echo "deployed -> $dir"
-done <<EOF
-$HOME/Notes/my-vault
-$HOME/Notes/my-vault
-$HOME/Notes/my-vault
-$HOME/Notes/my-vault
-$HOME/Notes/my-vault
-$HOME/Notes/my-vault
-$HOME/Notes/my-vault
-EOF
-"""
+[tasks.clean]
+description = "Delete build output and installed dependencies"
+run = "rm -rf dist node_modules"
+

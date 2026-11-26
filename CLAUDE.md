@@ -13,7 +13,6 @@ npm run test:watch   # Watch mode for tests
 npm run coverage     # V8 coverage report
 mise run test        # Run tests via mise
 mise run build       # Build via mise
-mise run deploy      # Deploy to local Obsidian vaults
 ```
 
 ## Architecture Overview
