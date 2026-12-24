@@ -1,0 +1,153 @@
+# Accepted osv-scanner findings. Every entry below is a copy bundled inside the
+# `npm` CLI (node_modules/npm/node_modules/*), which arrives through
+# semantic-release -> @semantic-release/npm. Bundled copies cannot be changed by
+# `overrides`, npm 11.21.3 is the newest 11.x, and npm 12 still ships promzard 4.0.0
+# (affected, no fixed release). None of it is in the plugin bundle (main.js has no
+# runtime dependencies); it runs only in the release job, which unpacks no
+# untrusted tarball, takes no outside glob pattern and never runs `npm init`.
+# Review when the date passes: drop entries a newer bundled npm has fixed.
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: glob@13.0.6, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: glob@13.0.6, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: minimatch@10.2.5, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: minimatch@10.2.5, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-67xj-gfww-g738"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: postcss-selector-parser@7.1.6, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-fc4x-77cm-c82f"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: promzard@3.0.1, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-ph3c-p786-j4rp"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+ignoreUntil = 2027-03-24
+reason = "bundled in npm 11.21.3: tar@7.5.22, release tooling only"
