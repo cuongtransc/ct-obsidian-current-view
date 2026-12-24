@@ -35,12 +35,12 @@ This is an Obsidian plugin that automatically sets view modes (Reading, Live Pre
 │   │   ├── context-menu.ts     #     File explorer menus + decoration
 │   │   ├── notebook-navigator.ts #   Notebook Navigator integration
 │   │   ├── lock-badge.ts       #     Shared badge rendering
-│   │   └── settings-tab.ts     #     Plugin settings UI
+│   │   ├── settings-tab.ts     #     Plugin settings UI
+│   │   └── view-header-action.ts #   Unlock/revert button in the note title bar
 │   └── types/                  #   Third-party type definitions
 ├── test/                       # Tests + mocks
 ├── scripts/                    # Build tooling (esbuild, version-bump)
 ├── docs/                       # Developer documentation
-├── assets/                     # README screenshots/gifs
 ├── openspec/                   # Design specs and change history
 ├── manifest.json               # Obsidian plugin manifest (must be at root)
 ├── styles.css                  # Plugin CSS (must be at root)

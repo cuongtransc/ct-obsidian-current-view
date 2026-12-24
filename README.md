@@ -1,7 +1,11 @@
-# Current View for Obsidian
+# CT Current View for Obsidian
 
 <p align="center">
-  <strong>Automatically control view modes (Reading, Live Preview, Source) for your notes based on smart rules and patterns.</strong>
+  <strong>Automatically control view modes (Reading, Live Preview, Source, Read-Only) for your notes based on rules and patterns.</strong>
+</p>
+
+<p align="center">
+  A fork of <a href="https://github.com/LucEast/obsidian-current-view">Current View</a> by Lucas Ostmann that adds read-only locks, delete/move protection and tab deduplication.
 </p>
 
 <p align="center">
@@ -28,21 +32,34 @@ Automatically applies the right view mode when opening notes based on your rules
 - **Reading mode** for documentation and finished content
 - **Live Preview** for active note-taking
 - **Source mode** for templates and technical notes
+- **Read-Only** for notes that must not be edited by accident
+- A brand-new, empty note always opens in **Live Preview**, so you can start typing
 
 ### 🎯 Flexible Rule System
 Configure view modes based on:
 - **📁 Folder paths** – All notes in `Templates/` open in Source mode
-- **🔍 File patterns** – Match files using RegEx (e.g., all daily notes)
-- **📋 Frontmatter** – Per-note control with custom metadata field
+- **🔍 File patterns** – An exact file path, or a RegEx tested against the file name (e.g., all daily notes)
+- **📋 Frontmatter** – Per-note control with a custom metadata field
+- **⚙️ Default view mode** – What to use when nothing else matches
 
 ### 🔒 Quick Lock from Context Menu
-Right-click any file or folder in the File Explorer or [Notebook Navigator](https://github.com/johansan/notebook-navigator) to instantly lock it to a specific view mode.
+Right-click any file or folder in the File Explorer or [Notebook Navigator](https://github.com/johansan/notebook-navigator) to instantly lock it to Reading, Live Preview or Read-Only, and to unlock it again. Source mode locks are set in the plugin settings.
+
+### 🔐 Read-Only Locks
+A Read-Only lock keeps a note in Reading mode: switching to an editing mode puts it back and shows "This file is locked as read-only".
+- Lock a whole folder, then use **Unlock for Editing** on a single note inside it; **Revert to Folder** locks it again
+- A lock button in the note's title bar does the same unlock/revert without the context menu
+- Optionally block **deleting and moving** read-only items, and folders that contain them (off by default)
+
+### 🗂️ Tab Deduplication
+Optionally focus the existing tab when you open a note that is already open in the current pane, instead of opening a duplicate (off by default).
 
 ### 🏷️ Visual Lock Indicators
 See at a glance which files and folders are locked with inline icon badges:
 - 📖 **Book icon** – Locked to Reading mode
 - 🖊️ **Pen icon** – Locked to Live Preview
 - 💻 **Code icon** – Locked to Source mode
+- 🔒 **Lock icon** – Locked Read-Only
 
 ### 🔌 Notebook Navigator Integration
 Full support for [Notebook Navigator](https://github.com/johansan/notebook-navigator) plugin:
@@ -59,17 +76,20 @@ Full support for [Notebook Navigator](https://github.com/johansan/notebook-navig
 When you open a note, Current View checks for view mode rules in this order:
 
 ```
-1. File Pattern Rules  →  Exact path match or RegEx pattern
+1. File Pattern Rules  →  Exact path match or RegEx on the file name
 2. Folder Rules        →  Deepest matching folder wins
-3. Frontmatter         →  Per-note override
-4. Obsidian Default    →  Your global Obsidian setting
+3. Frontmatter         →  Used when no rule matches
+4. Default view mode   →  The plugin's fallback setting
+5. Obsidian Default    →  Your global Obsidian setting
 ```
+
+A folder rule set to **Default** clears the lock inherited from a parent folder.
 
 **Example:**
 - You have a folder rule: `Templates/` → Source mode
 - You open `Templates/meeting-note.md`
-- The note has frontmatter: `current view: reading`
-- **Result:** Opens in **Reading mode** (frontmatter wins)
+- The note has frontmatter: `current_view: reading`
+- **Result:** Opens in **Source mode** (the folder rule wins; frontmatter only applies to notes no rule matches)
 
 ---
 
@@ -81,7 +101,7 @@ Add a frontmatter field to any note for per-note control:
 
 ```yaml
 ---
-current view: reading     # Options: reading, source, live
+current_view: reading     # Options: reading, source, live, readonly
 ---
 ```
 
@@ -98,8 +118,8 @@ Mode: reading
 
 **🗓️ Daily notes:**
 ```yaml
-# Match pattern like "2024-01-15.md"
-Pattern: ^\d{4}-\d{2}-\d{2}\.md$
+# Matches the file name without its extension, e.g. "2024-01-15"
+Pattern: ^\d{4}-\d{2}-\d{2}$
 Mode: live
 ```
 
@@ -118,27 +138,30 @@ Mode: source
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Frontmatter key** | Which frontmatter field to read for view mode | `current view` |
-| **Debounce timeout** | Delay (ms) before applying view mode to prevent rapid switching | `0` |
+| **Frontmatter key** | Which frontmatter field to read for view mode | `current_view` |
+| **Debounce timeout** | Delay (ms) before applying view mode; `0` disables it | `300` |
+| **Default view mode** | Fallback for notes with no matching rule or frontmatter | `Obsidian Default` |
 
 ### Behavior Options
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Ignore opened files** | Don't change view mode for notes already open in workspace | `false` |
-| **Ignore force view when not in frontmatter** | Only apply rules if frontmatter explicitly sets a view mode | `false` |
+| **Ignore already opened files** | Don't change view mode for notes already open in workspace | `false` |
+| **Require frontmatter to force view** | Leave a note as it is when no rule or frontmatter matches, instead of applying the default view mode | `false` |
+| **Prevent deletion and moving of read-only items** | Block deleting and moving Read-Only files and folders, and folders that contain them | `false` |
+| **Deduplicate tabs** | Focus the existing tab instead of opening a note twice in the same pane | `false` |
 
 ### Visual Feedback
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| **Show explorer icons** | Display lock icons next to files/folders in File Explorer and Notebook Navigator | `true` |
+| **Show lock icons** | Display lock icons next to files/folders in File Explorer and Notebook Navigator | `true` |
 | **Show lock notifications** | Show notice when locking/unlocking via context menu | `true` |
 
 ### Rules Configuration
 
-- **Folder Rules**: Apply view mode to all notes in a folder (context menu locks write here)
-- **File Patterns**: RegEx patterns or exact file paths (context menu file locks write here)
+- **Folder Rules**: Apply view mode to all notes in a folder (context menu locks write here). Later rules in the list take priority.
+- **File Pattern Rules**: Exact file paths, or RegEx patterns tested against the file name without its extension (context menu file locks write here). They override folder rules.
 
 ---
 
@@ -171,7 +194,7 @@ This fork (plugin id `ct-current-view`) is not in the Obsidian Community Plugins
 
 ### Requirements
 
-- Obsidian v1.0.0 or higher
+- Obsidian v0.15.0 or higher (the `minAppVersion` in `manifest.json`)
 
 ---
 
@@ -202,7 +225,7 @@ npm run coverage     # Generate V8 coverage report
 
 ### Architecture
 
-See [CLAUDE.md](CLAUDE.md) for development guidelines and architecture overview.
+See [docs/DEVELOPER.md](docs/DEVELOPER.md) for testing and release notes, and [CLAUDE.md](CLAUDE.md) for the architecture overview.
 
 ---
 
@@ -221,9 +244,8 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## 💡 Support
 
 If you encounter issues or have feature requests:
-- 🐛 [Report a bug](https://github.com/cuongtransc/ct-obsidian-current-view/issues/new?template=bug_report.md)
-- 💡 [Request a feature](https://github.com/cuongtransc/ct-obsidian-current-view/issues/new?template=feature_request.md)
-- 💬 [Start a discussion](https://github.com/cuongtransc/ct-obsidian-current-view/discussions)
+- 🐛 [Report a bug](https://github.com/cuongtransc/ct-obsidian-current-view/issues/new?template=bug-report.yaml)
+- 💡 [Give design feedback or request a feature](https://github.com/cuongtransc/ct-obsidian-current-view/issues/new?template=design-feedback.yaml)
 
 ---
 
