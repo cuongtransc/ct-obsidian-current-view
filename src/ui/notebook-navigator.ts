@@ -22,6 +22,14 @@ let fileMenuDispose: MenuExtensionDispose | null = null;
 let folderMenuDispose: MenuExtensionDispose | null = null;
 let decorateTimeout: ReturnType<typeof setTimeout> | null = null;
 
+/** What the decorator did, for the diagnostics command. Holds no vault data. */
+export const decorationStats = {
+  runs: 0,
+  mutations: 0,
+  lastRunAt: 0,
+  lastError: null as string | null,
+};
+
 const getNotebookNavigatorAPI = (plugin: CurrentViewSettingsPlugin): NotebookNavigatorAPI | null => {
   // @ts-ignore - accessing plugin registry
   const api = plugin.app.plugins?.plugins?.['notebook-navigator']?.api as NotebookNavigatorAPI | undefined;
@@ -174,6 +182,7 @@ const resolvePathInVault = (
 
 const setupFileListObserver = (plugin: CurrentViewSettingsPlugin) => {
   fileListObserver = new MutationObserver(() => {
+    decorationStats.mutations += 1;
     if (decorateTimeout) clearTimeout(decorateTimeout);
     decorateTimeout = setTimeout(() => {
       decorateTimeout = null;
@@ -190,6 +199,8 @@ const setupFileListObserver = (plugin: CurrentViewSettingsPlugin) => {
 };
 
 export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => {
+  decorationStats.runs += 1;
+  decorationStats.lastRunAt = Date.now();
   try {
     if (!plugin.settings.showExplorerIcons) {
       clearNotebookNavigatorDecorations();
@@ -229,8 +240,10 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
         rowEl.querySelector(":scope > .nn-navitem-count")
       );
     });
-  } catch {
-    // DOM structure may have changed; silently skip decoration
+    decorationStats.lastError = null;
+  } catch (error) {
+    // DOM structure may have changed; skip decoration, keep the reason
+    decorationStats.lastError = String((error as Error)?.message ?? error).slice(0, 300);
   }
 };
 
