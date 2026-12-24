@@ -81,9 +81,16 @@ export const renderLockBadge = (
   const decision = resolveLockBadge(settings, path, mode, target);
   if (!decision) return false;
 
-  badge.setAttribute("aria-label", decision.label);
+  // Redraw only on a change: the decorators run on every DOM change of the
+  // app, and replacing the icon is itself such a change.
+  if (badge.getAttribute("aria-label") !== decision.label) {
+    badge.setAttribute("aria-label", decision.label);
+  }
   badge.classList.toggle("is-inherited", decision.inherited);
-  badge.innerHTML = "";
-  setIcon(badge, decision.icon);
+  if (badge.getAttribute("data-icon") !== decision.icon) {
+    badge.innerHTML = "";
+    setIcon(badge, decision.icon);
+    badge.setAttribute("data-icon", decision.icon);
+  }
   return true;
 };

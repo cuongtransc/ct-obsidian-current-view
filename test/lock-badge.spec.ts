@@ -1,4 +1,4 @@
-import { placeLockBadge, resolveLockBadge } from "../src/ui/lock-badge";
+import { placeLockBadge, resolveLockBadge, renderLockBadge } from "../src/ui/lock-badge";
 import { DEFAULT_SETTINGS } from "../src/config/settings";
 import type { CurrentViewSettings } from "../src/config/settings";
 
@@ -139,5 +139,59 @@ describe("resolveLockBadge", () => {
   test("leaves an item with no lock unmarked", () => {
     expect(resolveLockBadge(settings({}), "Free.md", null, "file")).toBeNull();
     expect(resolveLockBadge(settings({}), "Free", null, "folder")).toBeNull();
+  });
+});
+
+// The decorator runs on every DOM change of the app. Redrawing an unchanged
+// badge is itself a DOM change, which made the decorator run forever.
+describe("renderLockBadge", () => {
+  const fakeBadge = () => {
+    const attrs = new Map<string, string>();
+    const classes = new Set<string>();
+    let html = "";
+    let writes = 0;
+    return {
+      get writes() { return writes; },
+      get innerHTML() { return html; },
+      set innerHTML(value: string) { html = value; writes += 1; },
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => { attrs.set(k, v); },
+      classList: {
+        toggle: (c: string, on: boolean) => { if (on) classes.add(c); else classes.delete(c); },
+        contains: (c: string) => classes.has(c),
+      },
+      appendChild: () => { writes += 1; },
+      createSvg: () => { writes += 1; },
+    };
+  };
+  const settings: CurrentViewSettings = {
+    ...DEFAULT_SETTINGS,
+    folderRules: [{ path: "Work", mode: "readonly" }],
+    filePatterns: [],
+  };
+
+  test("draws the icon once and leaves an unchanged badge alone", () => {
+    const badge = fakeBadge();
+    const el = badge as unknown as HTMLElement;
+
+    expect(renderLockBadge(settings, el, "Work", "readonly", "folder")).toBe(true);
+    const afterFirst = badge.writes;
+    expect(afterFirst).toBeGreaterThan(0);
+
+    expect(renderLockBadge(settings, el, "Work", "readonly", "folder")).toBe(true);
+    expect(badge.writes).toBe(afterFirst);
+  });
+
+  test("redraws when the icon changes", () => {
+    const badge = fakeBadge();
+    const el = badge as unknown as HTMLElement;
+
+    renderLockBadge(settings, el, "Work", "readonly", "folder");
+    const afterFirst = badge.writes;
+    const reading = { ...settings, folderRules: [{ path: "Work", mode: "reading" }] };
+    renderLockBadge(reading, el, "Work", "reading", "folder");
+
+    expect(badge.writes).toBeGreaterThan(afterFirst);
+    expect(badge.getAttribute("aria-label")).toBe("Locked reading");
   });
 });

@@ -130,3 +130,7 @@ export class App {
 }
 
 export const debounce = (fn: (...args: unknown[]) => unknown) => fn;
+
+export const setIcon = (el: { innerHTML: string }, icon: string) => {
+  el.innerHTML = `<svg data-icon="${icon}"></svg>`;
+};
