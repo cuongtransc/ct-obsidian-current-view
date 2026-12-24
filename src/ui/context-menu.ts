@@ -180,9 +180,9 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
       if (!items) return;
 
       Object.entries(items).forEach(([path, item]) => {
-        const targetEl = getTitleElement(item);
+        const targetEl = getRowElement(item);
         if (!targetEl) return;
-        const existing = targetEl.querySelector(".current-view-lock") as HTMLElement | null;
+        const existing = targetEl.querySelector(":scope > .current-view-lock") as HTMLElement | null;
         const mode = resolveLockModeForPath(plugin.app, plugin.settings, path);
 
         if (!plugin.settings.showExplorerIcons) {
@@ -205,6 +205,14 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
   } catch {
     // DOM structure may have changed; silently skip decoration
   }
+};
+
+// The row (`.tree-item-self`) that holds the name box; the badge goes after
+// that box, where Obsidian itself puts the file extension tag.
+const getRowElement = (item: any): HTMLElement | null => {
+  if (item?.selfEl) return item.selfEl;
+  const titleEl = getTitleElement(item);
+  return titleEl?.closest?.(".tree-item-self") || titleEl;
 };
 
 const getTitleElement = (item: any): HTMLElement | null => {

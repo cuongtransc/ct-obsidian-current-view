@@ -6,16 +6,41 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-right: 4px;
   opacity: 0.7;
-  vertical-align: middle;
   flex-shrink: 0;
+}
+
+/* The badge sits at the right edge of its row, outside the name box: that box
+   clips its overflow, so a badge after a long name inside it is never seen. */
+.tree-item-self > .current-view-lock,
+.nn-navitem-content > .current-view-lock-nn {
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+.nn-navitem-content > .current-view-lock-nn + .nn-navitem-count {
+  margin-left: 8px;
+}
+
+/* Notebook Navigator file rows: the badge is pinned to the right edge of the
+   name box, in padding the name cannot flow into. */
+.nn-file-name:has(> .current-view-lock-nn) {
+  position: relative;
+  padding-right: 20px;
+}
+
+.nn-file-name > .current-view-lock-nn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 1.3em;
+  height: 1lh;
 }
 
 .current-view-lock svg,
 .current-view-lock-nn svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   color: var(--text-muted);
 }
 

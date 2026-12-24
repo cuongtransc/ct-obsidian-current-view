@@ -202,6 +202,8 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
       const resolvedPath = resolvePathInVault(plugin, path, "file");
       if (!resolvedPath) return;
       const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
+      // The badge stays inside the name box; styles.css pins it to the box's
+      // right edge, in padding the name cannot flow into.
       const titleEl = fileEl.querySelector(".nn-file-name") as HTMLElement;
       if (!titleEl) return;
       applyBadge(plugin, titleEl, resolvedPath, mode, "current-view-lock-nn");
@@ -214,9 +216,16 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
       const resolvedPath = resolvePathInVault(plugin, path, "folder");
       if (!resolvedPath) return;
       const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
-      const titleEl = folderEl.querySelector(".nn-navitem-name") as HTMLElement;
-      if (!titleEl) return;
-      applyBadge(plugin, titleEl, resolvedPath, mode, "current-view-lock-nn");
+      const rowEl = folderEl.querySelector(".nn-navitem-content") as HTMLElement;
+      if (!rowEl) return;
+      applyBadge(
+        plugin,
+        rowEl,
+        resolvedPath,
+        mode,
+        "current-view-lock-nn",
+        rowEl.querySelector(":scope > .nn-navitem-count")
+      );
     });
   } catch {
     // DOM structure may have changed; silently skip decoration
@@ -225,18 +234,19 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
 
 const applyBadge = (
   plugin: CurrentViewSettingsPlugin,
-  titleEl: HTMLElement,
+  hostEl: HTMLElement,
   path: string,
   mode: string | null,
-  className: string
+  className: string,
+  before?: Element | null
 ) => {
-  const existing = titleEl.querySelector(`.${className}`) as HTMLElement | null;
+  const existing = hostEl.querySelector(`:scope > .${className}`) as HTMLElement | null;
   const badge: HTMLElement = existing || document.createElement("span");
   badge.className = className;
 
   if (renderLockBadge(plugin.settings, badge, path, mode)) {
     if (!existing) {
-      placeLockBadge(titleEl, badge);
+      placeLockBadge(hostEl, badge, before);
     }
   } else if (existing) {
     existing.remove();
