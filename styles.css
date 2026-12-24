@@ -18,8 +18,17 @@
   padding-left: 8px;
 }
 
+/* One badge column in the folder list: the note count after a badge gets a
+   fixed slot (three digits), and a badge with no count keeps that slot free,
+   so the badge does not move with the width or presence of the count. */
 .nn-navitem-content > .current-view-lock-nn + .nn-navitem-count {
   margin-left: 8px;
+  min-width: 34px;
+  justify-content: flex-end;
+}
+
+.nn-navitem-content > .current-view-lock-nn:last-child {
+  margin-right: 40px;
 }
 
 /* Notebook Navigator file rows: the badge is pinned to the right edge of the
