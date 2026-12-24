@@ -1,4 +1,6 @@
-import { placeLockBadge } from "../src/ui/lock-badge";
+import { placeLockBadge, resolveLockBadge } from "../src/ui/lock-badge";
+import { DEFAULT_SETTINGS } from "../src/config/settings";
+import type { CurrentViewSettings } from "../src/config/settings";
 
 // Minimal stand-in for a row element: records the order of its children.
 const fakeRow = (...children: string[]) => {
@@ -47,5 +49,82 @@ describe("placeLockBadge", () => {
     place(row, null);
 
     expect(row.order).toEqual(["chevron", "icon", "name", "spacer", "badge"]);
+  });
+});
+
+// A locked folder locks everything in it. A badge on every row below it says
+// nothing new, so the badge marks where a lock is set and where an item
+// differs from its folder; the rest stays clean.
+describe("resolveLockBadge", () => {
+  const settings = (over: Partial<CurrentViewSettings>): CurrentViewSettings => ({
+    ...DEFAULT_SETTINGS,
+    folderRules: [],
+    filePatterns: [],
+    ...over,
+  });
+  const lockedFolder = settings({ folderRules: [{ path: "Work", mode: "readonly" }] });
+
+  test("marks the folder that carries the rule", () => {
+    expect(resolveLockBadge(lockedFolder, "Work", "readonly", "folder")).toEqual({
+      icon: "lock",
+      label: "Locked readonly",
+    });
+  });
+
+  test("leaves a note that only inherits its folder's lock unmarked", () => {
+    expect(resolveLockBadge(lockedFolder, "Work/Note.md", "readonly", "file")).toBeNull();
+  });
+
+  test("leaves a subfolder that only inherits its parent's lock unmarked", () => {
+    expect(resolveLockBadge(lockedFolder, "Work/Sub", "readonly", "folder")).toBeNull();
+  });
+
+  test("marks a note unlocked inside a read-only folder", () => {
+    const s = settings({
+      folderRules: [{ path: "Work", mode: "readonly" }],
+      filePatterns: [{ pattern: "Work/Draft.md", mode: "live" }],
+    });
+    expect(resolveLockBadge(s, "Work/Draft.md", "live", "file")).toEqual({
+      icon: "unlock",
+      label: "Unlocked for editing",
+    });
+  });
+
+  test("marks a subfolder unlocked from its parent", () => {
+    const s = settings({
+      folderRules: [
+        { path: "Work", mode: "readonly" },
+        { path: "Work/Open", mode: "default" },
+      ],
+    });
+    expect(resolveLockBadge(s, "Work/Open", null, "folder")).toEqual({
+      icon: "unlock",
+      label: "Unlocked from parent",
+    });
+  });
+
+  test("marks a note with its own rule", () => {
+    const s = settings({ filePatterns: [{ pattern: "Solo.md", mode: "reading" }] });
+    expect(resolveLockBadge(s, "Solo.md", "reading", "file")).toEqual({
+      icon: "book-open",
+      label: "Locked reading",
+    });
+  });
+
+  test("marks a note locked by its own frontmatter", () => {
+    expect(resolveLockBadge(settings({}), "Fm.md", "readonly", "file")).toEqual({
+      icon: "lock",
+      label: "Locked readonly",
+    });
+  });
+
+  test("leaves a folder whose rule is the default mode unmarked", () => {
+    const s = settings({ folderRules: [{ path: "Plain", mode: "default" }] });
+    expect(resolveLockBadge(s, "Plain", null, "folder")).toBeNull();
+  });
+
+  test("leaves an item with no lock unmarked", () => {
+    expect(resolveLockBadge(settings({}), "Free.md", null, "file")).toBeNull();
+    expect(resolveLockBadge(settings({}), "Free", null, "folder")).toBeNull();
   });
 });
