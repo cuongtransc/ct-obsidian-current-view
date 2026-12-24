@@ -86,13 +86,81 @@ export const collectBadgeDiagnostics = (plugin: CurrentViewSettingsPlugin): stri
   return lines.join("\n");
 };
 
+const RECORD_MS = 15000;
+const SAMPLE_MS = 750;
+
+const count = (root: ParentNode, selector: string): number => root.querySelectorAll(selector).length;
+
+/** One reading of where Notebook Navigator's rows are, seen from the page and from its own view. */
+const sample = (plugin: CurrentViewSettingsPlugin): string => {
+  const parts: string[] = [];
+  // @ts-ignore - mobile drawer field
+  parts.push(`left=${plugin.app.workspace.leftSplit?.collapsed ? "closed" : "open"}`);
+  parts.push(
+    `doc folders=${count(document, ".nn-folder")} files=${count(document, ".nn-file")} navitems=${count(document, ".nn-navitem")} `
+    + `nnAny=${count(document, '[class*="nn-"]')} badges=${count(document, ".current-view-lock-nn")} `
+    + `all=${count(document, "*")} iframes=${count(document, "iframe")}`
+  );
+  parts.push(`runs=${decorationStats.runs} mutations=${decorationStats.mutations}`);
+  let index = 0;
+  plugin.app.workspace.iterateAllLeaves((leaf) => {
+    const type = leaf.view?.getViewType?.() ?? "";
+    if (!type.includes("notebook-navigator")) return;
+    const el = leaf.view.containerEl;
+    const r = el.getBoundingClientRect();
+    parts.push(
+      `leaf${index++} type=${type} deferred=${(leaf as any).isDeferred ?? "?"} connected=${el.isConnected} `
+      + `sameDoc=${el.ownerDocument === document} rootIsDoc=${el.getRootNode() === document} `
+      + `rect=${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} `
+      + `in folders=${count(el, ".nn-folder")} files=${count(el, ".nn-file")} navitems=${count(el, ".nn-navitem")} `
+      + `nnAny=${count(el, '[class*="nn-"]')} badges=${count(el, ".current-view-lock-nn")} all=${count(el, "*")}`
+    );
+  });
+  if (index === 0) parts.push("leaf=none");
+  return parts.join(" | ");
+};
+
+let recording = false;
+
+/** Sample for 15 s while the user opens the sidebar, then show the report. */
+const recordBadgeDiagnostics = (plugin: CurrentViewSettingsPlugin) => {
+  if (recording) return;
+  recording = true;
+  new Notice("Recording for 15 seconds: open the sidebar and a folder now.", RECORD_MS);
+  const started = Date.now();
+  const samples: string[] = [];
+  let last = "";
+  const timer = window.setInterval(() => {
+    let line: string;
+    try {
+      line = sample(plugin);
+    } catch (error) {
+      line = `sample failed: ${String((error as Error)?.message ?? error).slice(0, 200)}`;
+    }
+    if (line !== last) {
+      samples.push(`+${((Date.now() - started) / 1000).toFixed(1)}s ${line}`);
+      last = line;
+    }
+    if (Date.now() - started < RECORD_MS) return;
+    window.clearInterval(timer);
+    recording = false;
+    const history = decorationStats.history.map((entry) => `  ${entry}`);
+    new BadgeDiagnosticsModal(
+      plugin,
+      ["recording:", ...samples.map((s) => `  ${s}`), "history:", ...history].join("\n")
+    ).open();
+  }, SAMPLE_MS);
+  plugin.register(() => window.clearInterval(timer));
+};
+
 class BadgeDiagnosticsModal extends Modal {
-  constructor(private plugin: CurrentViewSettingsPlugin) {
+  constructor(private plugin: CurrentViewSettingsPlugin, private recorded?: string) {
     super(plugin.app);
   }
 
   onOpen() {
-    const report = collectBadgeDiagnostics(this.plugin);
+    const base = collectBadgeDiagnostics(this.plugin);
+    const report = this.recorded ? `${this.recorded}\n\n${base}` : base;
     this.titleEl.setText("Lock badge diagnostics");
     this.contentEl.createEl("p", {
       text: "Open Notebook Navigator where the badges are missing, wait 2 seconds, then run this command. Counts, class names and CSS values only: no note name, path or rule.",
@@ -124,5 +192,10 @@ export const registerBadgeDiagnostics = (plugin: CurrentViewSettingsPlugin) => {
     id: "show-lock-badge-diagnostics",
     name: "Show lock badge diagnostics",
     callback: () => new BadgeDiagnosticsModal(plugin).open(),
+  });
+  plugin.addCommand({
+    id: "record-lock-badge-diagnostics",
+    name: "Record lock badge diagnostics (15 s)",
+    callback: () => recordBadgeDiagnostics(plugin),
   });
 };
