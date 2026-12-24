@@ -5,17 +5,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LucEast/obsidian-current-view/releases">
-    <img src="https://img.shields.io/github/v/release/LucEast/obsidian-current-view?style=for-the-badge&label=latest&labelColor=363a4f&color=B4BEFE&logo=github&logoColor=cad3f5" alt="GitHub Release" />
+  <a href="https://github.com/cuongtransc/ct-obsidian-current-view/releases">
+    <img src="https://img.shields.io/github/v/release/cuongtransc/ct-obsidian-current-view?style=for-the-badge&label=latest&labelColor=363a4f&color=B4BEFE&logo=github&logoColor=cad3f5" alt="GitHub Release" />
   </a>
-  <a href="https://github.com/LucEast/obsidian-current-view/releases">
-    <img src="https://img.shields.io/github/downloads/LucEast/obsidian-current-view/total?style=for-the-badge&label=downloads&labelColor=363a4f&color=F9E2AF&logo=abdownloadmanager&logoColor=cad3f5" alt="Downloads" />
+  <a href="https://github.com/cuongtransc/ct-obsidian-current-view/releases">
+    <img src="https://img.shields.io/github/downloads/cuongtransc/ct-obsidian-current-view/total?style=for-the-badge&label=downloads&labelColor=363a4f&color=F9E2AF&logo=abdownloadmanager&logoColor=cad3f5" alt="Downloads" />
   </a>
-  <a href="https://github.com/LucEast/obsidian-current-view/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/LucEast/obsidian-current-view/release.yml?branch=main&style=for-the-badge&label=CI&labelColor=363a4f&color=A6E3A1&logo=githubactions&logoColor=cad3f5" alt="CI Status" />
+  <a href="https://github.com/cuongtransc/ct-obsidian-current-view/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/cuongtransc/ct-obsidian-current-view/release.yml?branch=main&style=for-the-badge&label=CI&labelColor=363a4f&color=A6E3A1&logo=githubactions&logoColor=cad3f5" alt="CI Status" />
   </a>
-  <a href="https://github.com/LucEast/obsidian-current-view/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/LucEast/obsidian-current-view?style=for-the-badge&labelColor=363a4f&color=FAB387&logo=open-source-initiative&logoColor=cad3f5" alt="License" />
+  <a href="https://github.com/cuongtransc/ct-obsidian-current-view/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/cuongtransc/ct-obsidian-current-view?style=for-the-badge&labelColor=363a4f&color=FAB387&logo=open-source-initiative&logoColor=cad3f5" alt="License" />
   </a>
 </p>
 
@@ -183,23 +183,19 @@ Mode: source
 
 ## 📦 Installation
 
-### From Obsidian Community Plugins (Recommended)
+This fork (plugin id `ct-current-view`) is not in the Obsidian Community Plugins list. Install it with BRAT (desktop and mobile) or manually.
 
-1. Open **Settings** → **Community Plugins** in Obsidian
-2. Click **Browse** and search for **"Current View"**
-3. Click **Install**, then **Enable**
+### Via BRAT (Recommended)
 
-### Via BRAT
-
-1. Install [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin
+1. Install [BRAT](https://github.com/TfTHacker/obsidian42-brat) (v1.1.0 or newer) from Community Plugins
 2. In BRAT settings, click **Add Beta Plugin**
-3. Enter: `LucEast/obsidian-current-view`
+3. Enter: `cuongtransc/ct-obsidian-current-view`
 4. Enable the plugin in Community Plugins
 
 ### Manual Installation
 
-1. Download the latest `main.js`, `manifest.json`, and `styles.css` from [Releases](https://github.com/LucEast/obsidian-current-view/releases)
-2. Create folder: `<vault>/.obsidian/plugins/obsidian-current-view/`
+1. Download the latest `main.js`, `manifest.json`, and `styles.css` from [Releases](https://github.com/cuongtransc/ct-obsidian-current-view/releases)
+2. Create folder: `<vault>/.obsidian/plugins/ct-current-view/`
 3. Copy the downloaded files into this folder
 4. Reload Obsidian and enable the plugin in **Settings** → **Community Plugins**
 
@@ -223,8 +219,8 @@ Mode: source
 ### Setup
 
 ```bash
-git clone https://github.com/LucEast/obsidian-current-view.git
-cd obsidian-current-view
+git clone https://github.com/cuongtransc/ct-obsidian-current-view.git
+cd ct-obsidian-current-view
 npm install
 ```
 
@@ -264,14 +260,15 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## 💡 Support
 
 If you encounter issues or have feature requests:
-- 🐛 [Report a bug](https://github.com/LucEast/obsidian-current-view/issues/new?template=bug_report.md)
-- 💡 [Request a feature](https://github.com/LucEast/obsidian-current-view/issues/new?template=feature_request.md)
-- 💬 [Start a discussion](https://github.com/LucEast/obsidian-current-view/discussions)
+- 🐛 [Report a bug](https://github.com/cuongtransc/ct-obsidian-current-view/issues/new?template=bug_report.md)
+- 💡 [Request a feature](https://github.com/cuongtransc/ct-obsidian-current-view/issues/new?template=feature_request.md)
+- 💬 [Start a discussion](https://github.com/cuongtransc/ct-obsidian-current-view/discussions)
 
 ---
 
 ## 🙏 Acknowledgments
 
+- Fork of [Current View](https://github.com/LucEast/obsidian-current-view) by Lucas Ostmann
 - Built for [Obsidian](https://obsidian.md)
 - Integrated with [Notebook Navigator](https://github.com/johansan/notebook-navigator) by Johan Sanneblad
 - Inspired by the Obsidian community's need for better view mode control

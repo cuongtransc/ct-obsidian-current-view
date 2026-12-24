@@ -22,19 +22,19 @@
 		"builtin-modules": "5.0.0",
 		"conventional-changelog-conventionalcommits": "^9.1.0",
 		"esbuild": "0.27.2",
-		"obsidian": "latest",
+		"obsidian": "1.16.0",
 		"semantic-release-plugin-update-version-in-files": "^2.0.0",
 		"tslib": "2.8.1",
 		"typescript": "5.9.3",
 		"vitest": "^4.1.12"
 	},
 	"overrides": {
-		"vite": "8.2.4",
+		"vite": "8.3.7",
 		"source-map-js": "1.2.2",
 		"handlebars": "4.7.10",
 		"semantic-release-plugin-update-version-in-files": {
-			"glob": "14.0.2",
-			"minimatch": "11.0.1"
+			"glob": "14.0.6",
+			"minimatch": "11.0.10"
 		},
 		"@semantic-release/github": {
 			"undici": "7.30.1"

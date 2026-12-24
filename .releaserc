@@ -26,7 +26,7 @@
     "@semantic-release/changelog",
     "@semantic-release/npm",
     ["semantic-release-plugin-update-version-in-files", {
-      "files": ["manifest.json", "manifest-beta.json"]
+      "files": ["manifest.json"]
     }],
     ["@semantic-release/github", {
       "assets": [
@@ -41,10 +41,6 @@
         {
           "path": "manifest.json",
           "label": "manifest.json"
-        },
-        {
-          "path": "manifest-beta.json",
-          "label": "manifest-beta.json"
         },
         {
           "path": "styles.css",
@@ -70,7 +66,6 @@
         "package.json",
         "package-lock.json",
         "manifest.json",
-        "manifest-beta.json",
         "versions.json"
       ],
       "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"

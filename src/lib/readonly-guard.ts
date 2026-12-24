@@ -5,8 +5,8 @@ import { isPathReadonly, isTreeReadonly, isEscapingReadonlyFolder } from "./rule
 type Originals = {
   trash: (file: TAbstractFile, system: boolean) => Promise<void>;
   delete: (file: TAbstractFile, force?: boolean) => Promise<void>;
-  promptForDeletion: ((file: TAbstractFile) => Promise<void>) | null;
-  trashFile: ((file: TAbstractFile) => Promise<void>) | null;
+  promptForDeletion: ((file: TAbstractFile) => Promise<boolean>) | null;
+  trashFile: ((file: TAbstractFile) => Promise<boolean>) | null;
   renameFile: ((file: TAbstractFile, newPath: string) => Promise<void>) | null;
 };
 
@@ -38,7 +38,8 @@ export const installReadonlyGuards = (plugin: CurrentViewSettingsPlugin) => {
   if (originals.promptForDeletion) {
     const orig = originals.promptForDeletion;
     fm.promptForDeletion = async (file: TAbstractFile) => {
-      if (readonlyDeleteGuard(file)) return;
+      // Resolves to false: nothing was removed.
+      if (readonlyDeleteGuard(file)) return false;
       return orig(file);
     };
   }
@@ -47,7 +48,7 @@ export const installReadonlyGuards = (plugin: CurrentViewSettingsPlugin) => {
   if (originals.trashFile) {
     const orig = originals.trashFile;
     fm.trashFile = async (file: TAbstractFile) => {
-      if (readonlyDeleteGuard(file)) return;
+      if (readonlyDeleteGuard(file)) return false;
       return orig(file);
     };
   }
