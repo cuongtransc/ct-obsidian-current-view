@@ -19,11 +19,6 @@
   </a>
 </p>
 
-<!-- TODO: Add hero image/demo GIF here -->
-<!-- <p align="center">
-  <img src="assets/demo-hero.gif" alt="Current View Demo" width="800" />
-</p> -->
-
 ---
 
 ## ✨ Features
@@ -34,40 +29,20 @@ Automatically applies the right view mode when opening notes based on your rules
 - **Live Preview** for active note-taking
 - **Source mode** for templates and technical notes
 
-<p align="center">
-  <img src="assets/auto-view-switching.gif" alt="Automatic view mode switching" width="600" />
-</p>
-
 ### 🎯 Flexible Rule System
 Configure view modes based on:
 - **📁 Folder paths** – All notes in `Templates/` open in Source mode
 - **🔍 File patterns** – Match files using RegEx (e.g., all daily notes)
 - **📋 Frontmatter** – Per-note control with custom metadata field
 
-<p align="center">
-  <img src="assets/rules-config.png" alt="Rules configuration in settings" width="600" />
-</p>
-
 ### 🔒 Quick Lock from Context Menu
 Right-click any file or folder in the File Explorer or [Notebook Navigator](https://github.com/johansan/notebook-navigator) to instantly lock it to a specific view mode.
-
-<p align="center">
-  <img src="assets/context-menu-lock.gif" alt="Lock view mode from context menu" width="600" />
-</p>
 
 ### 🏷️ Visual Lock Indicators
 See at a glance which files and folders are locked with inline icon badges:
 - 📖 **Book icon** – Locked to Reading mode
 - 🖊️ **Pen icon** – Locked to Live Preview
 - 💻 **Code icon** – Locked to Source mode
-
-<p align="center">
-  <img src="assets/lock-icons.png" alt="Lock icons in File Explorer" heigth="200" />
-  <img src="assets/lock-icons-nn.png" alt="Lock icons in Notebook Navigator" height="500" />
-</p>
-<p align="center">
-  <em>Lock icons in File Explorer (left) and Notebook Navigator (right)</em>
-</p>
 
 ### 🔌 Notebook Navigator Integration
 Full support for [Notebook Navigator](https://github.com/johansan/notebook-navigator) plugin:
@@ -89,11 +64,6 @@ When you open a note, Current View checks for view mode rules in this order:
 3. Frontmatter         →  Per-note override
 4. Obsidian Default    →  Your global Obsidian setting
 ```
-
-<!-- TODO: Add diagram showing priority flow -->
-<!-- <p align="center">
-  <img src="assets/priority-diagram.png" alt="View mode priority diagram" width="500" />
-</p> -->
 
 **Example:**
 - You have a folder rule: `Templates/` → Source mode
@@ -140,18 +110,9 @@ Folder: Templates/
 Mode: source
 ```
 
-<!-- TODO: Add screenshot of common configurations -->
-<!-- <p align="center">
-  <img src="assets/use-cases.png" alt="Common use case configurations" width="600" />
-</p> -->
-
 ---
 
 ## ⚙️ Settings
-
-<p align="center">
-  <img src="assets/settings-panel.png" alt="Plugin settings panel" width="600" />
-</p>
 
 ### Core Settings
 
