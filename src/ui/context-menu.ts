@@ -5,7 +5,7 @@ import { VALID_MODES } from "../lib/view-mode";
 import { switchLeavesToMode } from "../lib/leaf-handler";
 import { normalizePath } from "../config/settings";
 import { resolveLockModeForPath, resolveFileLockState, resolveFolderLockState } from "../lib/rules";
-import { renderLockBadge } from "./lock-badge";
+import { placeLockBadge, renderLockBadge } from "./lock-badge";
 
 export type LockTarget = "file" | "folder";
 
@@ -195,7 +195,7 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
 
         if (renderLockBadge(plugin.settings, badge, path, mode)) {
           if (!existing) {
-            targetEl.appendChild(badge);
+            placeLockBadge(targetEl, badge);
           }
         } else if (existing) {
           existing.remove();

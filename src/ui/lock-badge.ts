@@ -4,6 +4,18 @@ import { modeIcon } from "../lib/view-mode";
 import type { CurrentViewSettings } from "../config/settings";
 import { resolveFileLockState, resolveFolderLockState } from "../lib/rules";
 
+/**
+ * Insert a lock badge into a file/folder title element, before the name.
+ *
+ * The title boxes of File Explorer and Notebook Navigator clip their overflow
+ * (one line with an ellipsis). A badge placed after the text is pushed out of
+ * the box by a long name and is never seen, which is the usual case at phone
+ * width; in front of the name it stays visible and the name is what truncates.
+ */
+export const placeLockBadge = (titleEl: HTMLElement, badge: HTMLElement) => {
+  titleEl.prepend(badge);
+};
+
 export const renderLockBadge = (
   settings: CurrentViewSettings,
   badge: HTMLElement,

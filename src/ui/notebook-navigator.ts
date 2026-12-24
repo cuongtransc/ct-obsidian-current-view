@@ -13,7 +13,7 @@ import type CurrentViewSettingsPlugin from "../main";
 import { VALID_MODES } from "../lib/view-mode";
 import { resolveLockModeForPath, resolveFolderLockState } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
-import { renderLockBadge } from "./lock-badge";
+import { placeLockBadge, renderLockBadge } from "./lock-badge";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
 
 let fileListObserver: MutationObserver | null = null;
@@ -236,7 +236,7 @@ const applyBadge = (
 
   if (renderLockBadge(plugin.settings, badge, path, mode)) {
     if (!existing) {
-      titleEl.appendChild(badge);
+      placeLockBadge(titleEl, badge);
     }
   } else if (existing) {
     existing.remove();
