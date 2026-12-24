@@ -45,6 +45,18 @@
   height: 1lh;
 }
 
+/* A file row with a thumbnail: the badge sits on the thumbnail's top right
+   corner, on a chip of the row's background so it reads on any picture. */
+.nn-file-thumbnail > .current-view-lock-nn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  /* No padding on the right: the icon keeps the x of the other rows' badges. */
+  padding: 2px 0 2px 2px;
+  border-bottom-left-radius: 4px;
+  background: var(--background-primary);
+}
+
 .current-view-lock svg,
 .current-view-lock-nn svg {
   width: 14px;

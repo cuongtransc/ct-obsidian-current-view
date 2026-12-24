@@ -13,7 +13,7 @@ import type CurrentViewSettingsPlugin from "../main";
 import { VALID_MODES } from "../lib/view-mode";
 import { resolveLockModeForPath, resolveFolderLockState } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
-import { placeLockBadge, renderLockBadge } from "./lock-badge";
+import { fileBadgeHost, placeLockBadge, renderLockBadge } from "./lock-badge";
 import type { LockBadgeTarget } from "./lock-badge";
 import { queryAll, workspaceDocuments } from "../lib/documents";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
@@ -287,11 +287,16 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
       const resolvedPath = resolvePathInVault(plugin, path, "file");
       if (!resolvedPath) return;
       const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
-      // The badge stays inside the name box; styles.css pins it to the box's
-      // right edge, in padding the name cannot flow into.
-      const titleEl = fileEl.querySelector(".nn-file-name") as HTMLElement;
-      if (!titleEl) return;
-      applyBadge(plugin, titleEl, resolvedPath, mode, "file", "current-view-lock-nn");
+      // styles.css pins the badge to the right edge of the name box, or to
+      // the corner of the thumbnail when the row has one.
+      const hostEl = fileBadgeHost(fileEl);
+      if (!hostEl) return;
+      // A thumbnail can appear after the badge was drawn: drop the badge
+      // left in the other host.
+      fileEl.querySelectorAll(".current-view-lock-nn").forEach((badge) => {
+        if (badge.parentElement !== hostEl) badge.remove();
+      });
+      applyBadge(plugin, hostEl, resolvedPath, mode, "file", "current-view-lock-nn");
     });
 
     const folderItems = queryAll(documents, ".nn-folder");
