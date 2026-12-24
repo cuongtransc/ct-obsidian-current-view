@@ -46,7 +46,9 @@
 }
 
 /* A file row with a thumbnail: the badge sits on the thumbnail's top right
-   corner, on a chip of the row's background so it reads on any picture. */
+   corner, on a chip of the row's background so it reads on any picture. The
+   list's background is Notebook Navigator's own variable: on a phone in the
+   dark theme it differs from --background-primary. */
 .nn-file-thumbnail > .current-view-lock-nn {
   position: absolute;
   top: 0;
@@ -54,7 +56,16 @@
   /* No padding on the right: the icon keeps the x of the other rows' badges. */
   padding: 2px 0 2px 2px;
   border-bottom-left-radius: 4px;
-  background: var(--background-primary);
+  background: var(--nn-theme-list-bg, var(--background-primary));
+}
+
+/* A selected row is tinted by a translucent layer over the list's background:
+   the chip takes the same layer, or it shows as a notch of another colour. */
+.nn-file.nn-selected .nn-file-thumbnail > .current-view-lock-nn {
+  background-image: linear-gradient(
+    var(--nn-selected-file-bg-color, transparent),
+    var(--nn-selected-file-bg-color, transparent)
+  );
 }
 
 .current-view-lock svg,
