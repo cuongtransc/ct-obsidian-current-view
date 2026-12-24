@@ -57,6 +57,7 @@
    so the rows where a lock is set or lifted stand out. */
 .current-view-lock.is-inherited svg,
 .current-view-lock-nn.is-inherited svg {
-  color: var(--text-faint);
+  /* --text-faint alone is under 3:1 on the sidebar in both default themes. */
+  color: color-mix(in srgb, var(--text-muted) 50%, var(--text-faint));
   stroke-width: 1.5px;
 }
