@@ -27,6 +27,14 @@ export const placeLockBadge = (
   }
 };
 
+/**
+ * The element of a Notebook Navigator file row that holds its badge: the
+ * thumbnail when the row has one (the badge sits on its corner, at the row's
+ * right edge, in line with the other rows), else the name box.
+ */
+export const fileBadgeHost = (row: Element): HTMLElement | null =>
+  (row.querySelector(".nn-file-thumbnail") ?? row.querySelector(".nn-file-name")) as HTMLElement | null;
+
 export type LockBadgeTarget = "file" | "folder";
 
 export type LockBadge = { icon: string; label: string; inherited: boolean };

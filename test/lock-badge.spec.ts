@@ -1,4 +1,4 @@
-import { placeLockBadge, resolveLockBadge, renderLockBadge } from "../src/ui/lock-badge";
+import { placeLockBadge, resolveLockBadge, renderLockBadge, fileBadgeHost } from "../src/ui/lock-badge";
 import { DEFAULT_SETTINGS } from "../src/config/settings";
 import type { CurrentViewSettings } from "../src/config/settings";
 
@@ -193,5 +193,29 @@ describe("renderLockBadge", () => {
 
     expect(badge.writes).toBeGreaterThan(afterFirst);
     expect(badge.getAttribute("aria-label")).toBe("Locked reading");
+  });
+});
+
+// A Notebook Navigator file row with a thumbnail has a narrower name box, so a
+// badge at that box's right edge stands left of the badges of the other rows.
+// On such a row the badge goes onto the thumbnail's corner, at the row's edge.
+describe("fileBadgeHost", () => {
+  const row = (parts: Record<string, unknown>) => ({
+    querySelector: (selector: string) => parts[selector] ?? null,
+  }) as unknown as Element;
+
+  test("uses the name box on a row without a thumbnail", () => {
+    const name = { id: "name" };
+    expect(fileBadgeHost(row({ ".nn-file-name": name }))).toBe(name);
+  });
+
+  test("uses the thumbnail on a row that has one", () => {
+    const name = { id: "name" };
+    const thumb = { id: "thumb" };
+    expect(fileBadgeHost(row({ ".nn-file-name": name, ".nn-file-thumbnail": thumb }))).toBe(thumb);
+  });
+
+  test("returns null when the row has neither", () => {
+    expect(fileBadgeHost(row({}))).toBeNull();
   });
 });
