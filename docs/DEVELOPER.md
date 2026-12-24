@@ -36,6 +36,10 @@ Or via mise: `mise run ci:fast` (typecheck and unit tests, also on pre-commit), 
 - The actions in the workflow are pinned to commit SHAs; Renovate updates the digests.
 - `osv-scanner.toml` lists the accepted advisories, each with a reason and an expiry date.
 
+## Debugging on a phone
+
+- The command `Show lock badge diagnostics` opens a report on why lock badges are or are not drawn in Notebook Navigator and File Explorer: versions, platform, how many rows were found, resolved and decorated, the first badge's size and CSS, and the decorator's last error. It holds counts, class names and CSS values only, so it can be copied out of a device with no developer console.
+
 ## Contribution Tips
 
 - Use conventional commits (`fix:`, `feat:`, `chore:`, `test:`).

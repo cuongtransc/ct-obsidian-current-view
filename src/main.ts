@@ -26,6 +26,7 @@ import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, 
 import { refreshHeaderActions, clearHeaderActions } from "./ui/view-header-action";
 import { CurrentViewSettingsTab } from "./ui/settings-tab";
 import { handleTabDedup } from "./lib/tab-dedup";
+import { registerBadgeDiagnostics } from "./ui/diagnostics";
 
 type MarkdownViewState = {
   mode: "preview" | "source";
@@ -66,6 +67,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
     installReadonlyGuards(this);
     initNotebookNavigatorIntegration(this);
+    registerBadgeDiagnostics(this);
   }
 
   async loadSettings() {
