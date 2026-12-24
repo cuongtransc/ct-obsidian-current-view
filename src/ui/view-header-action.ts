@@ -1,4 +1,6 @@
 import { MarkdownView } from "obsidian";
+import type { App } from "obsidian";
+import { queryAll, workspaceDocuments } from "../lib/documents";
 import type CurrentViewSettingsPlugin from "../main";
 import { resolveHeaderAction } from "../lib/rules";
 import type { HeaderActionDecision } from "../lib/rules";
@@ -97,6 +99,6 @@ const syncView = (plugin: CurrentViewSettingsPlugin, view: MarkdownView) => {
   }
 };
 
-export const clearHeaderActions = () => {
-  document.querySelectorAll(`.${ACTION_CLASS}`).forEach((el) => el.remove());
+export const clearHeaderActions = (app: App) => {
+  queryAll(workspaceDocuments(app), `.${ACTION_CLASS}`).forEach((el) => el.remove());
 };

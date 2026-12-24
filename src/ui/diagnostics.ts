@@ -10,6 +10,7 @@ import { Modal, Notice, Platform, apiVersion } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import { resolveLockModeForPath } from "../lib/rules";
 import { decorateNotebookNavigator, decorationStats } from "./notebook-navigator";
+import { queryAll, workspaceDocuments } from "../lib/documents";
 
 const rect = (el: Element | null | undefined): string => {
   if (!el) return "none";
@@ -22,7 +23,7 @@ const classes = (el: Element | null | undefined): string =>
 
 const styleOf = (el: Element | null | undefined): string => {
   if (!el) return "none";
-  const s = getComputedStyle(el);
+  const s = (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
   return `display=${s.display} visibility=${s.visibility} opacity=${s.opacity} color=${s.color} position=${s.position}`;
 };
 
@@ -41,17 +42,19 @@ export const collectBadgeDiagnostics = (plugin: CurrentViewSettingsPlugin): stri
   add("nn", nn ? `${nn.manifest?.version} api=${!!nn.api} menus=${!!nn.api?.menus}` : "not loaded");
   add("settings", `icons=${settings.showExplorerIcons} folderRules=${settings.folderRules.length} filePatterns=${settings.filePatterns.length}`);
 
-  const before = document.querySelectorAll(".current-view-lock-nn").length;
+  const before = queryAll(workspaceDocuments(plugin.app), ".current-view-lock-nn").length;
   add("stats.before", `runs=${decorationStats.runs} mutations=${decorationStats.mutations} lastRunMsAgo=${decorationStats.lastRunAt ? Date.now() - decorationStats.lastRunAt : "never"} lastError=${decorationStats.lastError}`);
   decorateNotebookNavigator(plugin);
   add("stats.after", `lastError=${decorationStats.lastError}`);
-  add("nn.badges", `before=${before} after=${document.querySelectorAll(".current-view-lock-nn").length}`);
+  const documents = workspaceDocuments(plugin.app);
+  add("documents", documents.length);
+  add("nn.badges", `before=${before} after=${queryAll(documents, ".current-view-lock-nn").length}`);
 
   for (const [kind, selector, host] of [
     ["folder", ".nn-folder", ".nn-navitem-content"],
     ["file", ".nn-file", ".nn-file-name"],
   ] as const) {
-    const rows = Array.from(document.querySelectorAll(selector));
+    const rows = queryAll(documents, selector);
     let withPath = 0, inVault = 0, withMode = 0, withHost = 0, withBadge = 0;
     for (const row of rows) {
       const path = row.getAttribute("data-path") ?? row.querySelector("[data-path]")?.getAttribute("data-path");
@@ -69,19 +72,24 @@ export const collectBadgeDiagnostics = (plugin: CurrentViewSettingsPlugin): stri
     add(`nn.${kind}.first.badge`, `${rect(badge)} class=${badge?.className ?? "none"} ${styleOf(badge)}`);
     add(`nn.${kind}.first.badge.svg`, `${rect(badge?.querySelector("svg"))} ${styleOf(badge?.querySelector("svg"))}`);
   }
-  add("nn.other", `navitem=${document.querySelectorAll(".nn-navitem").length} dataPath=${document.querySelectorAll(".notebook-navigator [data-path]").length} container=${document.querySelectorAll(".notebook-navigator").length}`);
+  add("nn.other", `navitem=${queryAll(documents, ".nn-navitem").length} dataPath=${queryAll(documents, ".notebook-navigator [data-path]").length} container=${queryAll(documents, ".notebook-navigator").length}`);
 
   add("history", decorationStats.history.length ? "" : "empty: open Notebook Navigator, wait 2 s, then run this again");
   decorationStats.history.forEach((line) => lines.push(`  ${line}`));
 
-  const probe = document.body.createSpan({ cls: "current-view-lock-nn" });
-  add("css.loaded", getComputedStyle(probe).display === "inline-flex");
-  probe.remove();
+  add("css.loaded", documents.map((doc) => {
+    const probe = doc.createElement("span");
+    probe.className = "current-view-lock-nn";
+    doc.body.appendChild(probe);
+    const loaded = (doc.defaultView ?? window).getComputedStyle(probe).display === "inline-flex";
+    probe.remove();
+    return loaded;
+  }).join(","));
 
   const explorer = plugin.app.workspace.getLeavesOfType("file-explorer");
   // @ts-ignore - internal view field
   const items = explorer[0]?.view?.fileItems;
-  add("explorer", `leaves=${explorer.length} items=${items ? Object.keys(items).length : "none"} badges=${document.querySelectorAll(".current-view-lock").length}`);
+  add("explorer", `leaves=${explorer.length} items=${items ? Object.keys(items).length : "none"} badges=${queryAll(documents, ".current-view-lock").length}`);
 
   return lines.join("\n");
 };

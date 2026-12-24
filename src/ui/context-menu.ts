@@ -1,4 +1,6 @@
 import { Menu, Notice, TFolder } from "obsidian";
+import type { App } from "obsidian";
+import { queryAll, workspaceDocuments } from "../lib/documents";
 import type CurrentViewSettingsPlugin from "../main";
 import type { ViewMode } from "../lib/view-mode";
 import { VALID_MODES } from "../lib/view-mode";
@@ -190,7 +192,7 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
           return;
         }
 
-        const badge: HTMLElement = existing || document.createElement("span");
+        const badge: HTMLElement = existing || targetEl.ownerDocument.createElement("span");
         badge.className = "current-view-lock";
 
         const target = plugin.app.vault.getAbstractFileByPath(path) instanceof TFolder ? "folder" : "file";
@@ -228,6 +230,6 @@ const getTitleElement = (item: any): HTMLElement | null => {
     || null;
 };
 
-export const clearDecorations = () => {
-  document.querySelectorAll(".current-view-lock").forEach((el) => el.remove());
+export const clearDecorations = (app: App) => {
+  queryAll(workspaceDocuments(app), ".current-view-lock").forEach((el) => el.remove());
 };

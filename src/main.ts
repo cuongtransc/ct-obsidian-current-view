@@ -86,8 +86,8 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
   async onunload() {
     uninstallReadonlyGuards(this);
-    clearDecorations();
-    clearHeaderActions();
+    clearDecorations(this.app);
+    clearHeaderActions(this.app);
     destroyNotebookNavigatorIntegration();
     resetViewsToDefault(this);
     this.openedFiles = new Set();
