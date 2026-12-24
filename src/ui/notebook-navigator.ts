@@ -14,6 +14,7 @@ import { VALID_MODES } from "../lib/view-mode";
 import { resolveLockModeForPath, resolveFolderLockState } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
 import { placeLockBadge, renderLockBadge } from "./lock-badge";
+import type { LockBadgeTarget } from "./lock-badge";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
 
 let fileListObserver: MutationObserver | null = null;
@@ -206,7 +207,7 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
       // right edge, in padding the name cannot flow into.
       const titleEl = fileEl.querySelector(".nn-file-name") as HTMLElement;
       if (!titleEl) return;
-      applyBadge(plugin, titleEl, resolvedPath, mode, "current-view-lock-nn");
+      applyBadge(plugin, titleEl, resolvedPath, mode, "file", "current-view-lock-nn");
     });
 
     const folderItems = document.querySelectorAll(".nn-folder");
@@ -223,6 +224,7 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
         rowEl,
         resolvedPath,
         mode,
+        "folder",
         "current-view-lock-nn",
         rowEl.querySelector(":scope > .nn-navitem-count")
       );
@@ -237,6 +239,7 @@ const applyBadge = (
   hostEl: HTMLElement,
   path: string,
   mode: string | null,
+  target: LockBadgeTarget,
   className: string,
   before?: Element | null
 ) => {
@@ -244,7 +247,7 @@ const applyBadge = (
   const badge: HTMLElement = existing || document.createElement("span");
   badge.className = className;
 
-  if (renderLockBadge(plugin.settings, badge, path, mode)) {
+  if (renderLockBadge(plugin.settings, badge, path, mode, target)) {
     if (!existing) {
       placeLockBadge(hostEl, badge, before);
     }

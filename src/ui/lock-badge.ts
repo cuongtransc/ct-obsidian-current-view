@@ -27,31 +27,63 @@ export const placeLockBadge = (
   }
 };
 
+export type LockBadgeTarget = "file" | "folder";
+
+export type LockBadge = { icon: string; label: string; inherited: boolean };
+
+/**
+ * Decide which badge, if any, a file or folder row shows.
+ *
+ * A locked folder locks everything in it, and the same badge on every row
+ * below it hides the rows that matter. The badge is strong where a lock is set
+ * (a folder rule, a file rule, a note's own frontmatter) and where an item
+ * differs from its folder (unlocked); `inherited` marks an item that only
+ * takes its folder's lock, which the row shows dimmed.
+ */
+export const resolveLockBadge = (
+  settings: CurrentViewSettings,
+  path: string,
+  mode: string | null,
+  target: LockBadgeTarget
+): LockBadge | null => {
+  if (target === "folder") {
+    const state = resolveFolderLockState(settings, path);
+    if (state.kind === "unlocked-from-parent") {
+      return { icon: "unlock", label: "Unlocked from parent", inherited: false };
+    }
+    if (state.kind === "explicit" && mode) {
+      return { icon: modeIcon(state.mode), label: `Locked ${state.mode}`, inherited: false };
+    }
+    if (state.kind === "inherited") {
+      return { icon: modeIcon(state.mode), label: `Locked ${state.mode} by its folder`, inherited: true };
+    }
+    return null;
+  }
+
+  const state = resolveFileLockState(settings, path);
+  if (state.kind === "overriding-readonly") {
+    return { icon: "unlock", label: "Unlocked for editing", inherited: false };
+  }
+  if (state.kind === "inherited") {
+    return { icon: modeIcon(state.mode), label: `Locked ${state.mode} by its folder`, inherited: true };
+  }
+  if (!mode) return null;
+  return { icon: modeIcon(mode as ViewMode), label: `Locked ${mode}`, inherited: false };
+};
+
 export const renderLockBadge = (
   settings: CurrentViewSettings,
   badge: HTMLElement,
   path: string,
-  mode: string | null
+  mode: string | null,
+  target: LockBadgeTarget
 ): boolean => {
-  const fileState = resolveFileLockState(settings, path);
-  const folderState = resolveFolderLockState(settings, path);
-  const showBadge = mode || folderState.kind === "unlocked-from-parent";
+  const decision = resolveLockBadge(settings, path, mode, target);
+  if (!decision) return false;
 
-  if (!showBadge) return false;
-
-  if (fileState.kind === "overriding-readonly") {
-    badge.setAttribute("aria-label", "Unlocked for editing");
-    badge.innerHTML = "";
-    setIcon(badge, "unlock");
-  } else if (folderState.kind === "unlocked-from-parent") {
-    badge.setAttribute("aria-label", "Unlocked from parent");
-    badge.innerHTML = "";
-    setIcon(badge, "unlock");
-  } else {
-    badge.setAttribute("aria-label", `Locked ${mode}`);
-    badge.innerHTML = "";
-    setIcon(badge, modeIcon(mode as ViewMode));
-  }
-
+  badge.setAttribute("aria-label", decision.label);
+  badge.classList.toggle("is-inherited", decision.inherited);
+  badge.innerHTML = "";
+  setIcon(badge, decision.icon);
   return true;
 };

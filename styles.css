@@ -6,7 +6,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
   flex-shrink: 0;
 }
 
@@ -18,8 +17,17 @@
   padding-left: 8px;
 }
 
+/* One badge column in the folder list: the note count after a badge gets a
+   fixed slot (three digits), and a badge with no count keeps that slot free,
+   so the badge does not move with the width or presence of the count. */
 .nn-navitem-content > .current-view-lock-nn + .nn-navitem-count {
   margin-left: 8px;
+  min-width: 34px;
+  justify-content: flex-end;
+}
+
+.nn-navitem-content > .current-view-lock-nn:last-child {
+  margin-right: 40px;
 }
 
 /* Notebook Navigator file rows: the badge is pinned to the right edge of the
@@ -42,10 +50,14 @@
   width: 14px;
   height: 14px;
   color: var(--text-muted);
+  stroke-width: 2.25px;
 }
 
-/* File Explorer specific */
-.nav-file-title:hover .current-view-lock,
-.nav-folder-title:hover .current-view-lock {
-  opacity: 1;
+/* A lock the item only takes from its folder: same icon, lighter and thinner,
+   so the rows where a lock is set or lifted stand out. */
+.current-view-lock.is-inherited svg,
+.current-view-lock-nn.is-inherited svg {
+  /* --text-faint alone is under 3:1 on the sidebar in both default themes. */
+  color: color-mix(in srgb, var(--text-muted) 50%, var(--text-faint));
+  stroke-width: 1.5px;
 }

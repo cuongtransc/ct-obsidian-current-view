@@ -1,4 +1,4 @@
-import { Menu, Notice } from "obsidian";
+import { Menu, Notice, TFolder } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import type { ViewMode } from "../lib/view-mode";
 import { VALID_MODES } from "../lib/view-mode";
@@ -193,7 +193,8 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
         const badge: HTMLElement = existing || document.createElement("span");
         badge.className = "current-view-lock";
 
-        if (renderLockBadge(plugin.settings, badge, path, mode)) {
+        const target = plugin.app.vault.getAbstractFileByPath(path) instanceof TFolder ? "folder" : "file";
+        if (renderLockBadge(plugin.settings, badge, path, mode, target)) {
           if (!existing) {
             placeLockBadge(targetEl, badge);
           }
