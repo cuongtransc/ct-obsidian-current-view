@@ -6,7 +6,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7;
   flex-shrink: 0;
 }
 
@@ -51,10 +50,13 @@
   width: 14px;
   height: 14px;
   color: var(--text-muted);
+  stroke-width: 2.25px;
 }
 
-/* File Explorer specific */
-.nav-file-title:hover .current-view-lock,
-.nav-folder-title:hover .current-view-lock {
-  opacity: 1;
+/* A lock the item only takes from its folder: same icon, lighter and thinner,
+   so the rows where a lock is set or lifted stand out. */
+.current-view-lock.is-inherited svg,
+.current-view-lock-nn.is-inherited svg {
+  color: var(--text-faint);
+  stroke-width: 1.5px;
 }
