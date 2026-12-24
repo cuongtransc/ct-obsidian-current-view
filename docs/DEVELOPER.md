@@ -32,6 +32,7 @@ Or via mise: `mise run ci:fast` (typecheck and unit tests, also on pre-commit), 
 - Release workflow (`.github/workflows/release.yml`): runs on every push to `main`: `npm ci` → test → build → semantic-release.
 - Semantic-release uses conventional commits for automatic versioning: `feat:` is a minor release, `fix:`, `perf:` and `refactor:` a patch, `chore:`, `docs:` and `test:` none.
 - Each release is a GitHub release tagged with the bare version (`1.5.0`) carrying `main.js`, `manifest.json` and `styles.css`; BRAT (v1.1.0+) and manual installs read those three files from the release.
+- The release pushes a tag and never a commit: `main` only takes pull requests. The version in `manifest.json`, `versions.json`, `package.json` and `CHANGELOG.md` is bumped in the release job's workspace and shipped in the release files; the copies in the repository stay at the version of the last commit that changed them, and the tags are the source of the version.
 - The actions in the workflow are pinned to commit SHAs; Renovate updates the digests.
 - `osv-scanner.toml` lists the accepted advisories, each with a reason and an expiry date.
 
