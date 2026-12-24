@@ -15,9 +15,12 @@ import { resolveLockModeForPath, resolveFolderLockState } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
 import { placeLockBadge, renderLockBadge } from "./lock-badge";
 import type { LockBadgeTarget } from "./lock-badge";
+import { queryAll, workspaceDocuments } from "../lib/documents";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
 
-let fileListObserver: MutationObserver | null = null;
+// One observer per document that holds a view: the sidebar on iOS and a
+// pop-out window on desktop are documents of their own.
+const observers = new Map<Document, MutationObserver>();
 let fileMenuDispose: MenuExtensionDispose | null = null;
 let folderMenuDispose: MenuExtensionDispose | null = null;
 let decorateTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -37,12 +40,13 @@ let surviveTimeout: ReturnType<typeof setTimeout> | null = null;
 const describe = (el: Element | null | undefined): string => {
   if (!el) return "none";
   const r = el.getBoundingClientRect();
-  const s = getComputedStyle(el);
+  const s = (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
   return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} display=${s.display} visibility=${s.visibility} opacity=${s.opacity}`;
 };
 
 const snapshot = (plugin: CurrentViewSettingsPlugin, label: string): string => {
-  const folders = document.querySelectorAll(".nn-folder");
+  const documents = workspaceDocuments(plugin.app);
+  const folders = queryAll(documents, ".nn-folder");
   let withPath = 0, inVault = 0, locked = 0;
   folders.forEach((row) => {
     const path = row.getAttribute("data-path");
@@ -51,14 +55,14 @@ const snapshot = (plugin: CurrentViewSettingsPlugin, label: string): string => {
     if (plugin.app.vault.getAbstractFileByPath(path)) inVault += 1;
     if (resolveLockModeForPath(plugin.app, plugin.settings, path)) locked += 1;
   });
-  const files = document.querySelectorAll(".nn-file");
-  const badges = document.querySelectorAll(".current-view-lock-nn");
+  const files = queryAll(documents, ".nn-file");
+  const badges = queryAll(documents, ".current-view-lock-nn");
   const host = folders[0]?.querySelector(".nn-navitem-content");
   const children = host
     ? Array.from(host.children).map((c) => c.className.toString().split(" ")[0] || c.tagName).join(" ")
     : "none";
   const badge = badges[0];
-  return `${new Date().toISOString().slice(11, 23)} ${label} folders=${folders.length} files=${files.length} badges=${badges.length} `
+  return `${new Date().toISOString().slice(11, 23)} ${label} docs=${documents.length} folders=${folders.length} files=${files.length} badges=${badges.length} `
     + `folderPaths=${withPath} inVault=${inVault} locked=${locked} `
     + `row0=[${children}] badge0=${describe(badge)} svg0=${describe(badge?.querySelector("svg"))} `
     + `parent0=${badge?.parentElement?.className.toString().split(" ")[0] ?? "none"} connected=${badge?.isConnected ?? "none"}`;
@@ -71,7 +75,7 @@ const record = (line: string) => {
 
 /** Note what a run left behind, and again shortly after: do the badges survive? */
 const recordRun = (plugin: CurrentViewSettingsPlugin) => {
-  if (document.querySelectorAll(".nn-folder, .nn-file").length === 0) return;
+  if (queryAll(workspaceDocuments(plugin.app), ".nn-folder, .nn-file").length === 0) return;
   record(snapshot(plugin, "run"));
   if (surviveTimeout) return;
   surviveTimeout = setTimeout(() => {
@@ -125,15 +129,16 @@ export const destroyNotebookNavigatorIntegration = () => {
     decorateTimeout = null;
   }
 
-  fileListObserver?.disconnect();
-  fileListObserver = null;
+  observers.forEach((observer) => observer.disconnect());
+  const documents = [document, ...observers.keys()];
+  observers.clear();
 
   if (surviveTimeout) {
     clearTimeout(surviveTimeout);
     surviveTimeout = null;
   }
 
-  clearNotebookNavigatorDecorations();
+  clearNotebookNavigatorDecorations(documents);
 };
 
 const addLockMenuItemsToNotebookNavigator = (
@@ -235,21 +240,31 @@ const resolvePathInVault = (
   return null;
 };
 
+/** Observe every document that holds a view; drop the ones that are gone. */
+const syncObservers = (plugin: CurrentViewSettingsPlugin, documents: Document[]) => {
+  for (const [doc, observer] of observers) {
+    if (documents.includes(doc)) continue;
+    observer.disconnect();
+    observers.delete(doc);
+  }
+  for (const doc of documents) {
+    if (observers.has(doc) || !doc.body) continue;
+    // The observer must come from the document's own window.
+    const Observer = (doc.defaultView as (Window & typeof globalThis) | null)?.MutationObserver ?? MutationObserver;
+    const observer = new Observer(() => {
+      decorationStats.mutations += 1;
+      if (decorateTimeout) clearTimeout(decorateTimeout);
+      decorateTimeout = setTimeout(() => {
+        decorateTimeout = null;
+        decorateNotebookNavigator(plugin);
+      }, 150);
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
+    observers.set(doc, observer);
+  }
+};
+
 const setupFileListObserver = (plugin: CurrentViewSettingsPlugin) => {
-  fileListObserver = new MutationObserver(() => {
-    decorationStats.mutations += 1;
-    if (decorateTimeout) clearTimeout(decorateTimeout);
-    decorateTimeout = setTimeout(() => {
-      decorateTimeout = null;
-      decorateNotebookNavigator(plugin);
-    }, 150);
-  });
-
-  fileListObserver.observe(document.body, {
-    childList: true,
-    subtree: true,
-  });
-
   decorateNotebookNavigator(plugin);
 };
 
@@ -257,12 +272,15 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
   decorationStats.runs += 1;
   decorationStats.lastRunAt = Date.now();
   try {
+    const documents = workspaceDocuments(plugin.app);
+    syncObservers(plugin, documents);
+
     if (!plugin.settings.showExplorerIcons) {
-      clearNotebookNavigatorDecorations();
+      clearNotebookNavigatorDecorations(documents);
       return;
     }
 
-    const fileItems = document.querySelectorAll(".nn-file");
+    const fileItems = queryAll(documents, ".nn-file");
     fileItems.forEach((fileEl) => {
       const path = extractPathFromElement(fileEl as HTMLElement);
       if (!path) return;
@@ -276,7 +294,7 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
       applyBadge(plugin, titleEl, resolvedPath, mode, "file", "current-view-lock-nn");
     });
 
-    const folderItems = document.querySelectorAll(".nn-folder");
+    const folderItems = queryAll(documents, ".nn-folder");
     folderItems.forEach((folderEl) => {
       const path = extractPathFromElement(folderEl as HTMLElement);
       if (!path) return;
@@ -313,7 +331,8 @@ const applyBadge = (
   before?: Element | null
 ) => {
   const existing = hostEl.querySelector(`:scope > .${className}`) as HTMLElement | null;
-  const badge: HTMLElement = existing || document.createElement("span");
+  // Created in the row's own document, which is not always the main one.
+  const badge: HTMLElement = existing || hostEl.ownerDocument.createElement("span");
   badge.className = className;
 
   if (renderLockBadge(plugin.settings, badge, path, mode, target)) {
@@ -325,6 +344,6 @@ const applyBadge = (
   }
 };
 
-export const clearNotebookNavigatorDecorations = () => {
-  document.querySelectorAll(".current-view-lock-nn").forEach((el) => el.remove());
+export const clearNotebookNavigatorDecorations = (documents: Document[] = [document]) => {
+  queryAll(documents, ".current-view-lock-nn").forEach((el) => el.remove());
 };
