@@ -71,6 +71,9 @@ export const collectBadgeDiagnostics = (plugin: CurrentViewSettingsPlugin): stri
   }
   add("nn.other", `navitem=${document.querySelectorAll(".nn-navitem").length} dataPath=${document.querySelectorAll(".notebook-navigator [data-path]").length} container=${document.querySelectorAll(".notebook-navigator").length}`);
 
+  add("history", decorationStats.history.length ? "" : "empty: open Notebook Navigator, wait 2 s, then run this again");
+  decorationStats.history.forEach((line) => lines.push(`  ${line}`));
+
   const probe = document.body.createSpan({ cls: "current-view-lock-nn" });
   add("css.loaded", getComputedStyle(probe).display === "inline-flex");
   probe.remove();
@@ -92,7 +95,7 @@ class BadgeDiagnosticsModal extends Modal {
     const report = collectBadgeDiagnostics(this.plugin);
     this.titleEl.setText("Lock badge diagnostics");
     this.contentEl.createEl("p", {
-      text: "Counts, class names and CSS values only: no note name, path or rule.",
+      text: "Open Notebook Navigator where the badges are missing, wait 2 seconds, then run this command. Counts, class names and CSS values only: no note name, path or rule.",
     });
     const area = this.contentEl.createEl("textarea", { cls: "current-view-diagnostics" });
     area.value = report;

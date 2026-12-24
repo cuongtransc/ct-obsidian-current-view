@@ -28,6 +28,56 @@ export const decorationStats = {
   mutations: 0,
   lastRunAt: 0,
   lastError: null as string | null,
+  /** The last runs that saw rows, and what was left of their badges later. */
+  history: [] as string[],
+};
+
+let surviveTimeout: ReturnType<typeof setTimeout> | null = null;
+
+const describe = (el: Element | null | undefined): string => {
+  if (!el) return "none";
+  const r = el.getBoundingClientRect();
+  const s = getComputedStyle(el);
+  return `${Math.round(r.width)}x${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} display=${s.display} visibility=${s.visibility} opacity=${s.opacity}`;
+};
+
+const snapshot = (plugin: CurrentViewSettingsPlugin, label: string): string => {
+  const folders = document.querySelectorAll(".nn-folder");
+  let withPath = 0, inVault = 0, locked = 0;
+  folders.forEach((row) => {
+    const path = row.getAttribute("data-path");
+    if (!path) return;
+    withPath += 1;
+    if (plugin.app.vault.getAbstractFileByPath(path)) inVault += 1;
+    if (resolveLockModeForPath(plugin.app, plugin.settings, path)) locked += 1;
+  });
+  const files = document.querySelectorAll(".nn-file");
+  const badges = document.querySelectorAll(".current-view-lock-nn");
+  const host = folders[0]?.querySelector(".nn-navitem-content");
+  const children = host
+    ? Array.from(host.children).map((c) => c.className.toString().split(" ")[0] || c.tagName).join(" ")
+    : "none";
+  const badge = badges[0];
+  return `${new Date().toISOString().slice(11, 23)} ${label} folders=${folders.length} files=${files.length} badges=${badges.length} `
+    + `folderPaths=${withPath} inVault=${inVault} locked=${locked} `
+    + `row0=[${children}] badge0=${describe(badge)} svg0=${describe(badge?.querySelector("svg"))} `
+    + `parent0=${badge?.parentElement?.className.toString().split(" ")[0] ?? "none"} connected=${badge?.isConnected ?? "none"}`;
+};
+
+const record = (line: string) => {
+  decorationStats.history.push(line);
+  if (decorationStats.history.length > 12) decorationStats.history.shift();
+};
+
+/** Note what a run left behind, and again shortly after: do the badges survive? */
+const recordRun = (plugin: CurrentViewSettingsPlugin) => {
+  if (document.querySelectorAll(".nn-folder, .nn-file").length === 0) return;
+  record(snapshot(plugin, "run"));
+  if (surviveTimeout) return;
+  surviveTimeout = setTimeout(() => {
+    surviveTimeout = null;
+    record(snapshot(plugin, "after-800ms"));
+  }, 800);
 };
 
 const getNotebookNavigatorAPI = (plugin: CurrentViewSettingsPlugin): NotebookNavigatorAPI | null => {
@@ -77,6 +127,11 @@ export const destroyNotebookNavigatorIntegration = () => {
 
   fileListObserver?.disconnect();
   fileListObserver = null;
+
+  if (surviveTimeout) {
+    clearTimeout(surviveTimeout);
+    surviveTimeout = null;
+  }
 
   clearNotebookNavigatorDecorations();
 };
@@ -241,6 +296,7 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
       );
     });
     decorationStats.lastError = null;
+    recordRun(plugin);
   } catch (error) {
     // DOM structure may have changed; skip decoration, keep the reason
     decorationStats.lastError = String((error as Error)?.message ?? error).slice(0, 300);
