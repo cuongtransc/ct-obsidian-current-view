@@ -1,3 +1,36 @@
+# [1.5.0](https://github.com/cuongtransc/ct-obsidian-current-view/compare/1.4.0...1.5.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* add error boundaries and debouncing to prevent crashes ([6948d51](https://github.com/cuongtransc/ct-obsidian-current-view/commit/6948d512db3d6c917aad3ea6d2d3ef2a77c3b981))
+* **deps:** clear osv-scanner findings in the dev toolchain ([dc3e5fa](https://github.com/cuongtransc/ct-obsidian-current-view/commit/dc3e5fafccfe52bc13adc874cb6c45a6df65fc52))
+* hide Lock Source option from context menu and notebook navigator ([0448b2c](https://github.com/cuongtransc/ct-obsidian-current-view/commit/0448b2cf5b72b57d8173246fb4255d31b7d73671))
+* only force live preview for empty newly created files ([b5655ca](https://github.com/cuongtransc/ct-obsidian-current-view/commit/b5655ca2132f61cce25f962acebfc195d32f3f6d))
+* prevent "tab is currently busy" by skipping guard on first encounter ([f2b258d](https://github.com/cuongtransc/ct-obsidian-current-view/commit/f2b258dcceab98b256ec63fc3519b599a823f1ed))
+* repair deploy vault loop and make vault list editable ([43ae154](https://github.com/cuongtransc/ct-obsidian-current-view/commit/43ae154941e3a073310cd91396d5b64c1a3451dd))
+* suppress redundant toast on header lock toggle ([727b62c](https://github.com/cuongtransc/ct-obsidian-current-view/commit/727b62c3b8d334222d9c0b7a245b0f3aac66630e))
+* suppress spurious read-only notice when opening readonly notes ([890c4fe](https://github.com/cuongtransc/ct-obsidian-current-view/commit/890c4fea809da0b5e578432c77ccc766cc3ddb2a))
+* update pinned tab spec to match implementation ([b903afa](https://github.com/cuongtransc/ct-obsidian-current-view/commit/b903afa56b17079c145c5e82cf4d1182b7848223))
+
+
+### Features
+
+* add mode readonly ([f0762f2](https://github.com/cuongtransc/ct-obsidian-current-view/commit/f0762f22f86acb755cc2cb333904b10ea5f5a209))
+* add per-pane tab deduplication (mononote-style) ([e5225e7](https://github.com/cuongtransc/ct-obsidian-current-view/commit/e5225e70c0d896be2afd58ae377f3fac17832f82))
+* add sub-folder unlock and reorganize codebase ([1c32be7](https://github.com/cuongtransc/ct-obsidian-current-view/commit/1c32be777269b522d23362ed068fd58a52b23cd0))
+* add unlock/revert toggle to note view header ([ad31476](https://github.com/cuongtransc/ct-obsidian-current-view/commit/ad314760835dbd5597ae04dbd83178dc64879ea0))
+* allow unlock note in readonly folder ([491bd35](https://github.com/cuongtransc/ct-obsidian-current-view/commit/491bd35fa2e08ae9ef5390283b8e5ca7a06b02cc))
+* open newly created notes in Live Preview mode ([be11ec4](https://github.com/cuongtransc/ct-obsidian-current-view/commit/be11ec4766af598c38066b7b0c67bb10c416a2a8))
+* prevent deletion of read-only items ([1d85162](https://github.com/cuongtransc/ct-obsidian-current-view/commit/1d851622f17b3529ee3ac5c23b22cb3503013a28))
+* prevent readonly move ([7036b27](https://github.com/cuongtransc/ct-obsidian-current-view/commit/7036b27f3f507d54dac64f9aaecd18ec8ff7ac7b))
+
+
+### Performance Improvements
+
+* drop dead aria-label write from header sync hot path ([6038436](https://github.com/cuongtransc/ct-obsidian-current-view/commit/6038436dce948b02296896ec74ad8f67dcbf689a))
+* optimize hot path, DOM operations, and data structures ([fe1f75c](https://github.com/cuongtransc/ct-obsidian-current-view/commit/fe1f75c5b8402ef01ef138fb987faf85bfbec6e1))
+
 # [1.4.0](https://github.com/LucEast/obsidian-current-view/compare/1.3.0...1.4.0) (2026-02-01)
 
 

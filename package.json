@@ -1,6 +1,6 @@
 {
 	"name": "ct-current-view",
-	"version": "1.4.0",
+	"version": "1.5.0",
 	"private": true,
 	"description": "Automatically set the view mode (Reading, Live Preview, Source) for notes in Obsidian using folder rules, file patterns, or frontmatter.",
 	"main": "main.js",
