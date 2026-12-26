@@ -65,6 +65,7 @@ See at a glance which files and folders are locked with inline icon badges:
 Full support for [Notebook Navigator](https://github.com/johansan/notebook-navigator) plugin:
 - ✅ Context menu integration using official API (v1.2.0+)
 - ✅ Lock icons in both navigation pane and file list
+- ✅ A Read-Only folder shows its lock on the folder icon (when Notebook Navigator shows folder icons)
 - ✅ Real-time updates when locking/unlocking
 
 ---

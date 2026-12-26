@@ -68,6 +68,46 @@
   );
 }
 
+/* The lock of a read-only folder in Notebook Navigator: on the lower end corner
+   of the folder icon. The badge follows the icon box (--nn-nav-icon-size wide,
+   8px end margin); its margins pull it back over the corner and add up with
+   its width to zero, so the folder name does not move. */
+.nn-navitem-content > .current-view-lock-nn.is-on-icon {
+  --current-view-lock-size: calc(var(--nn-nav-icon-size, 16px) * 0.625);
+  --current-view-lock-out: 3px;
+  position: relative;
+  top: calc((var(--nn-nav-icon-size, 16px) - var(--current-view-lock-size)) / 2 + 2px);
+  width: var(--current-view-lock-size);
+  height: var(--current-view-lock-size);
+  padding: 0;
+  margin: 0;
+  margin-inline-start: calc(var(--current-view-lock-out) - 8px - var(--current-view-lock-size));
+  margin-inline-end: calc(8px - var(--current-view-lock-out));
+}
+
+.nn-navitem-content > .current-view-lock-nn.is-on-icon svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 3px;
+}
+
+.nn-navitem-content > .current-view-lock-nn.is-on-icon.is-inherited svg {
+  stroke-width: 2.25px;
+}
+
+/* The icon gives up that corner, so the lock reads on any row background
+   (hover, selection, a folder's own colour) and over any icon or emoji. */
+.nn-navitem-icon:has(+ .current-view-lock-nn.is-on-icon) {
+  --current-view-cut: calc(var(--nn-nav-icon-size, 16px) * 0.5);
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--current-view-cut)) no-repeat,
+    linear-gradient(#000 0 0) left / calc(100% - var(--current-view-cut)) 100% no-repeat;
+}
+
+.nn-navitem-icon:has(+ .current-view-lock-nn.is-on-icon):dir(rtl) {
+  mask-position: top, right;
+}
+
 .current-view-lock svg,
 .current-view-lock-nn svg {
   width: 14px;
