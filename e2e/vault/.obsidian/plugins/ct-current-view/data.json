@@ -1,0 +1,9 @@
+{
+  "folderRules": [
+    { "path": "Docs", "mode": "reading" },
+    { "path": "Templates", "mode": "source" },
+    { "path": "Templates/Free", "mode": "default" },
+    { "path": "Locked", "mode": "readonly" }
+  ],
+  "filePatterns": [{ "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "mode": "source" }]
+}
