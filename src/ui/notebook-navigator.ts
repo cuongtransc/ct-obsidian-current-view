@@ -13,7 +13,7 @@ import type CurrentViewSettingsPlugin from "../main";
 import { VALID_MODES } from "../lib/view-mode";
 import { resolveLockModeForPath, resolveFolderLockState } from "../lib/rules";
 import { setLock, removeLock, LockTarget } from "./context-menu";
-import { fileBadgeHost, placeLockBadge, renderLockBadge } from "./lock-badge";
+import { fileBadgeHost, placeFolderBadge, placeLockBadge, renderLockBadge } from "./lock-badge";
 import type { LockBadgeTarget } from "./lock-badge";
 import { queryAll, workspaceDocuments } from "../lib/documents";
 import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebook-navigator";
@@ -314,8 +314,7 @@ export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => 
         resolvedPath,
         mode,
         "folder",
-        "current-view-lock-nn",
-        rowEl.querySelector(":scope > .nn-navitem-count")
+        "current-view-lock-nn"
       );
     });
     decorationStats.lastError = null;
@@ -332,17 +331,18 @@ const applyBadge = (
   path: string,
   mode: string | null,
   target: LockBadgeTarget,
-  className: string,
-  before?: Element | null
+  className: string
 ) => {
   const existing = hostEl.querySelector(`:scope > .${className}`) as HTMLElement | null;
   // Created in the row's own document, which is not always the main one.
   const badge: HTMLElement = existing || hostEl.ownerDocument.createElement("span");
-  badge.className = className;
+  if (!existing) badge.className = className;
 
   if (renderLockBadge(plugin.settings, badge, path, mode, target)) {
-    if (!existing) {
-      placeLockBadge(hostEl, badge, before);
+    if (target === "folder") {
+      placeFolderBadge(hostEl, badge, badge.getAttribute("data-icon") ?? "");
+    } else if (!existing) {
+      placeLockBadge(hostEl, badge);
     }
   } else if (existing) {
     existing.remove();

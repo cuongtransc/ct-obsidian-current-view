@@ -28,6 +28,27 @@ export const placeLockBadge = (
 };
 
 /**
+ * Place a Notebook Navigator folder badge. A read-only lock sits on the folder
+ * icon, when the row has one; any other badge, and every badge while folder
+ * icons are off, sits at the right edge before the note count.
+ *
+ * On the icon means right after the icon box, pulled over it by styles.css.
+ * Inside the box it would be wiped each time the folder opens or closes, and
+ * flash until the next decoration run. A badge already in place is left alone:
+ * an insertion is a DOM change, which triggers the next run.
+ */
+export const placeFolderBadge = (rowEl: HTMLElement, badge: HTMLElement, icon: string) => {
+  const iconEl = icon === "lock" ? rowEl.querySelector(":scope > .nn-navitem-icon") : null;
+  const wasOnIcon = badge.classList.contains("is-on-icon");
+  badge.classList.toggle("is-on-icon", iconEl !== null);
+  if (iconEl) {
+    if (iconEl.nextElementSibling !== badge) rowEl.insertBefore(badge, iconEl.nextElementSibling);
+  } else if (wasOnIcon || badge.parentElement !== rowEl) {
+    placeLockBadge(rowEl, badge, rowEl.querySelector(":scope > .nn-navitem-count"));
+  }
+};
+
+/**
  * The element of a Notebook Navigator file row that holds its badge: the
  * thumbnail when the row has one (the badge sits on its corner, at the row's
  * right edge, in line with the other rows), else the name box.

@@ -1,4 +1,4 @@
-import { placeLockBadge, resolveLockBadge, renderLockBadge, fileBadgeHost } from "../src/ui/lock-badge";
+import { placeLockBadge, placeFolderBadge, resolveLockBadge, renderLockBadge, fileBadgeHost } from "../src/ui/lock-badge";
 import { DEFAULT_SETTINGS } from "../src/config/settings";
 import type { CurrentViewSettings } from "../src/config/settings";
 
@@ -217,5 +217,92 @@ describe("fileBadgeHost", () => {
 
   test("returns null when the row has neither", () => {
     expect(fileBadgeHost(row({}))).toBeNull();
+  });
+});
+
+// In Notebook Navigator a read-only folder carries its lock on the folder icon.
+// The badge is the icon's next sibling, not its child: Notebook Navigator
+// empties the icon box each time a folder opens or closes.
+describe("placeFolderBadge", () => {
+  // A row whose nodes know their place in it, and that counts insertions.
+  class FakeNode {
+    row: FakeRow | null = null;
+    private classes = new Set<string>();
+    constructor(readonly name: string) {}
+    classList = {
+      toggle: (c: string, on: boolean) => { if (on) this.classes.add(c); else this.classes.delete(c); },
+      contains: (c: string) => this.classes.has(c),
+    };
+    get parentElement() { return this.row; }
+    get nextElementSibling(): FakeNode | null {
+      return this.row?.nodes[this.row.nodes.indexOf(this) + 1] ?? null;
+    }
+  }
+  class FakeRow {
+    nodes: FakeNode[];
+    insertions = 0;
+    constructor(...names: string[]) {
+      this.nodes = names.map((name) => new FakeNode(name));
+      this.nodes.forEach((n) => { n.row = this; });
+    }
+    get order() { return this.nodes.map((n) => n.name); }
+    querySelector(selector: string) {
+      return this.nodes.find((n) => selector === `:scope > .nn-navitem-${n.name}`) ?? null;
+    }
+    insertBefore(n: FakeNode, ref: FakeNode | null) {
+      this.nodes = this.nodes.filter((other) => other !== n);
+      this.nodes.splice(ref ? this.nodes.indexOf(ref) : this.nodes.length, 0, n);
+      n.row = this;
+      this.insertions += 1;
+    }
+    appendChild(n: FakeNode) { this.insertBefore(n, null); }
+  }
+  const put = (row: FakeRow, badge: FakeNode, icon: string) =>
+    placeFolderBadge(row as unknown as HTMLElement, badge as unknown as HTMLElement, icon);
+
+  test("puts the lock of a read-only folder right after the folder icon", () => {
+    const row = new FakeRow("chevron", "icon", "name", "spacer", "count");
+    const badge = new FakeNode("badge");
+
+    put(row, badge, "lock");
+
+    expect(row.order).toEqual(["chevron", "icon", "badge", "name", "spacer", "count"]);
+    expect(badge.classList.contains("is-on-icon")).toBe(true);
+  });
+
+  test.each(["unlock", "book-open", "pen-tool", "code"])("keeps the %s badge at the right, before the count", (icon) => {
+    const row = new FakeRow("chevron", "icon", "name", "spacer", "count");
+    const badge = new FakeNode("badge");
+
+    put(row, badge, icon);
+
+    expect(row.order).toEqual(["chevron", "icon", "name", "spacer", "badge", "count"]);
+    expect(badge.classList.contains("is-on-icon")).toBe(false);
+  });
+
+  // The decorator runs on every DOM change; an insertion is one, so a badge
+  // already in its place must stay untouched or the decorator never stops.
+  test.each(["lock", "unlock"])("does not touch a %s badge that is already in place", (icon) => {
+    const row = new FakeRow("chevron", "icon", "name", "spacer", "count");
+    const badge = new FakeNode("badge");
+
+    put(row, badge, icon);
+    put(row, badge, icon);
+
+    expect(row.insertions).toBe(1);
+  });
+
+  test("moves the lock to the right when the folder icons are turned off, and back", () => {
+    const row = new FakeRow("chevron", "icon", "name", "spacer", "count");
+    const badge = new FakeNode("badge");
+    put(row, badge, "lock");
+    const [icon] = row.nodes.splice(1, 1);
+
+    put(row, badge, "lock");
+    expect(row.order).toEqual(["chevron", "name", "spacer", "badge", "count"]);
+
+    row.nodes.splice(1, 0, icon);
+    put(row, badge, "lock");
+    expect(row.order).toEqual(["chevron", "icon", "badge", "name", "spacer", "count"]);
   });
 });
