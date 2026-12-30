@@ -19,15 +19,16 @@
 
 /* One badge column in the folder list: the note count after a badge gets a
    fixed slot (three digits), and a badge with no count keeps that slot free,
-   so the badge does not move with the width or presence of the count. */
+   so the badge does not move with the width or presence of the count. The
+   negative margin overlaps only the count's own empty padding (6px). */
 .nn-navitem-content > .current-view-lock-nn + .nn-navitem-count {
-  margin-left: 8px;
+  margin-left: -4px;
   min-width: 34px;
   justify-content: flex-end;
 }
 
 .nn-navitem-content > .current-view-lock-nn:last-child {
-  margin-right: 40px;
+  margin-right: 28px;
 }
 
 /* Notebook Navigator file rows: the badge is pinned to the right edge of the
